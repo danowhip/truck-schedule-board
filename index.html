@@ -512,7 +512,7 @@ function renderDay(date, container, compact = false) {
       col.style.borderColor = c;
       col.style.boxShadow = `0 0 0 1px ${c}66, 0 0 28px ${c}80, inset 0 0 20px ${c}18`;
     }
-    col.innerHTML = `<div class="column-header"><span>${colName}</span><span class="header-actions"><button class="add-accounts-btn" style="padding:0.15rem 0.45rem;font-size:0.7rem;">+ Accounts</button><button class="trip2-btn">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
+    col.innerHTML = `<div class="column-header" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0.6rem 0.8rem;font-weight:700;font-size:1.05rem;"><span>${colName}</span><span class="header-actions" style="display:flex;gap:0.4rem;align-items:center;flex-shrink:0;"><button class="add-accounts-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Accounts</button><button class="trip2-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
     container.appendChild(col);
     const body = col.querySelector('.column-body');
     setupColumnDrop(body, date, colName);
