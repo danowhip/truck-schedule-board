@@ -86,7 +86,9 @@
   .empty { color: var(--muted); font-size: 0.85rem; padding: 0.5rem; text-align: center; }
   .preset-item { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; margin: 0.5rem 0; background: #1a1d24; }
   .preset-stops { font-size: 0.8rem; color: var(--muted); margin: 0.3rem 0; }
-  .default-item input[type="text"] { flex: 1; }
+  .default-item { display:flex; gap:0.5rem; align-items:center; margin:0.35rem 0; }
+  .default-item input[type="text"] { flex:1; min-width:0; }
+  .default-item button { flex-shrink:0; padding:0.35rem 0.6rem; }
   .accounts-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; font-weight: 600; }
   .accounts-table th, .accounts-table td { padding: 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
   .accounts-table th { color: var(--muted); font-weight: 500; }
@@ -186,7 +188,7 @@
 <div class="modal" id="trucksModal">
   <div class="modal-content">
     <h2>Manage Trucks</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Truck names are saved permanently. The second field is the route name that shows next to the truck. Applying a preset also puts that preset’s name next to the truck for those days.</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Truck names are saved permanently. The second field is the driver’s name. You can also change the driver right on the schedule if someone else is covering.</p>
     <div id="trucksList"></div>
     <label>Add new truck name</label>
     <input type="text" id="newTruckName">
@@ -218,17 +220,16 @@
 <div class="modal" id="presetsModal">
   <div class="modal-content">
     <h2>Preset Routes</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">A preset is a saved set of accounts (with optional truck assignments) you can apply to any day or the next 14 days. Accounts are the places your trucks stop.</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Name the route, pick the truck it belongs to, then add the accounts. Applying it puts the route name on that truck’s tile for the days you choose.</p>
     <div id="presetsList"></div>
     <hr style="border-color:var(--border);margin:1rem 0;">
     <h3 style="margin:0.5rem 0;font-size:1rem;">Create new preset</h3>
     <label>Preset name</label>
     <input type="text" id="newPresetName" placeholder="e.g. Monday Standard">
-    <label style="margin-top:0.6rem;">Add accounts to this preset</label>
+    <label style="margin-top:0.6rem;">Truck this route is for</label>
+    <select id="presetTruck" style="width:100%;margin-bottom:0.5rem;"></select>
+    <label>Accounts on this route</label>
     <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;margin-bottom:0.4rem;">
-      <select id="presetDefaultTruck" style="flex:1;min-width:140px;">
-        <option value="">Unassigned</option>
-      </select>
       <button type="button" id="addSelectedToPreset">Add selected</button>
     </div>
     <div id="presetAccountPicker" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:0.4rem;margin-bottom:0.5rem;"></div>
@@ -525,29 +526,37 @@ function renderDay(date, container, compact = false) {
   const stops = getStops(date);
   const dayData = allData[date] || {};
   const trucksWithTrip2 = dayData.trucksWithTrip2 || [];
-  const columns = ['Unassigned', ...trucks];
+  const columns = trucks.slice();
   columns.forEach((colName, idx) => {
     const hasTrip2 = trucksWithTrip2.includes(colName);
     const col = document.createElement('div');
-    col.className = 'column' + (colName === 'Unassigned' ? ' unassigned' : '');
-    if (colName !== 'Unassigned') {
-      const palette = ['#60a5fa','#34d399','#a78bfa','#f59e0b','#f472b6','#22d3ee'];
-      const c = palette[(idx - 1) % palette.length];
-      col.style.borderColor = c;
-      col.style.boxShadow = `0 0 0 1px ${c}66, 0 0 28px ${c}80, inset 0 0 20px ${c}18`;
-    }
-    const routeLabel = (dayData.presetByTruck && dayData.presetByTruck[colName]) || truckRoutes[colName] || '';
-    const title = routeLabel ? `${colName} — ${escapeHtml(routeLabel)}` : colName;
-    col.innerHTML = `<div class="column-header" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0.6rem 0.8rem;font-weight:700;font-size:1.05rem;"><span>${title}</span><span class="header-actions" style="display:flex;gap:0.4rem;align-items:center;flex-shrink:0;"><button class="add-accounts-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Accounts</button><button class="trip2-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
+    col.className = 'column';
+    const palette = ['#60a5fa','#34d399','#a78bfa','#f59e0b','#f472b6','#22d3ee'];
+    const c = palette[idx % palette.length];
+    col.style.borderColor = c;
+    col.style.boxShadow = `0 0 0 1px ${c}66, 0 0 28px ${c}80, inset 0 0 20px ${c}18`;
+    const presetLabel = (dayData.presetByTruck && dayData.presetByTruck[colName]) || '';
+    const driver = truckRoutes[colName] || '';
+    const title = presetLabel ? `${colName} — ${escapeHtml(presetLabel)}` : colName;
+    col.innerHTML = `<div class="column-header" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0.6rem 0.8rem;font-weight:700;font-size:1.05rem;flex-wrap:wrap;gap:0.4rem;"><span>${title}</span><span class="header-actions" style="display:flex;gap:0.4rem;align-items:center;flex-shrink:0;flex-wrap:wrap;"><input class="driver-input" data-truck="${escapeHtml(colName)}" value="${escapeHtml(driver)}" placeholder="Driver" style="width:110px;padding:0.25rem 0.4rem;font-size:0.8rem;"><button class="add-accounts-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Accounts</button><button class="trip2-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
     container.appendChild(col);
     const body = col.querySelector('.column-body');
     setupColumnDrop(body, date, colName);
-    const knownTrucks = new Set(trucks);
     const colStops = stops.filter(s => {
       const t = s.truck || '';
-      if (colName === 'Unassigned') return !t || !knownTrucks.has(t);
-      return t === colName;
+      if (t === colName) return true;
+      if (!t && colName === trucks[0]) return true;
+      return false;
     }).sort((a,b) => (a.order||0)-(b.order||0));
+    const driverInput = col.querySelector('.driver-input');
+    if (driverInput) {
+      driverInput.onchange = () => {
+        const val = driverInput.value.trim();
+        if (val) truckRoutes[colName] = val;
+        else delete truckRoutes[colName];
+        saveTrucks();
+      };
+    }
 
     col.querySelector('.add-accounts-btn').onclick = (e) => {
       e.stopPropagation();
@@ -749,7 +758,7 @@ function manageTrucks() {
   list.innerHTML = trucks.map((t, i) => `
     <div style="display:flex;gap:0.5rem;margin:0.4rem 0;align-items:center;flex-wrap:wrap;">
       <input type="text" value="${escapeHtml(t)}" data-i="${i}" class="truck-name" style="flex:1;min-width:120px;" placeholder="Truck name">
-      <input type="text" value="${escapeHtml(truckRoutes[t] || '')}" data-i="${i}" class="route-name" style="flex:1;min-width:120px;" placeholder="Route name">
+      <input type="text" value="${escapeHtml(truckRoutes[t] || '')}" data-i="${i}" class="route-name" style="flex:1;min-width:120px;" placeholder="Driver name">
       <button class="rename" data-i="${i}">Save</button>
       <button class="remove" data-i="${i}">Remove</button>
     </div>`).join('');
@@ -809,7 +818,7 @@ function renderPresetsList() {
   list.innerHTML = presets.map((p, i) => `
     <div class="preset-item">
       <strong>${escapeHtml(p.name)}</strong>
-      <div class="preset-stops">${(p.stops || []).map(s => escapeHtml(s.customer) + (s.truck ? ' → ' + escapeHtml(s.truck) : '')).join(', ') || 'No stops'}</div>
+      <div class="preset-stops">${p.truck ? escapeHtml(p.truck) + ' · ' : ''}${(p.stops || []).map(s => escapeHtml(s.customer)).join(', ') || 'No accounts'}</div>
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
         <button class="apply-today" data-i="${i}">Apply to this day</button>
         <button class="apply-select" data-i="${i}">Select days…</button>
@@ -881,7 +890,9 @@ function editPreset(index) {
   if (!preset) return;
   editingPresetIndex = index;
   document.getElementById('newPresetName').value = preset.name;
-  newPresetStopsTemp = (preset.stops || []).map(s => ({ customer: s.customer || '', truck: s.truck || '', color: s.color || '#3b82f6' }));
+  const truckSel = document.getElementById('presetTruck');
+  if (truckSel && preset.truck) truckSel.value = preset.truck;
+  newPresetStopsTemp = (preset.stops || []).map(s => ({ customer: s.customer || '', color: s.color || '#3b82f6' }));
   renderNewPresetStops();
   renderPresetAccountPicker();
   document.getElementById('saveNewPresetBtn').textContent = 'Update Preset';
@@ -890,6 +901,7 @@ function editPreset(index) {
 function applyPreset(index, dates) {
   const preset = presets[index];
   if (!preset) return;
+  const truck = preset.truck || '';
   dates.forEach(date => {
     ensureDay(date);
     const existing = getStops(date);
@@ -897,19 +909,17 @@ function applyPreset(index, dates) {
       id: uid(),
       customer: s.customer || '',
       color: s.color || '#3b82f6',
-      driver: s.driver || '',
-      truck: s.truck || '',
-      notes: s.notes || '',
+      driver: '',
+      truck: truck,
+      notes: '',
       cartsPickedUp: 0,
       cartsDelivered: 0,
-      trip: s.trip || 1,
+      trip: 1,
       order: existing.length + i
     }));
     setStops(date, [...existing, ...newStops]);
     if (!allData[date].presetByTruck) allData[date].presetByTruck = {};
-    (preset.stops || []).forEach(s => {
-      if (s.truck) allData[date].presetByTruck[s.truck] = preset.name;
-    });
+    if (truck) allData[date].presetByTruck[truck] = preset.name;
     saveDate(date);
   });
   render();
@@ -919,9 +929,11 @@ function applyPreset(index, dates) {
 function renderPresetAccountPicker() {
   const picker = document.getElementById('presetAccountPicker');
   if (!picker) return;
-  const truckSel = document.getElementById('presetDefaultTruck');
+  const truckSel = document.getElementById('presetTruck');
   if (truckSel) {
-    truckSel.innerHTML = '<option value="">Unassigned</option>' + trucks.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    const current = truckSel.value;
+    truckSel.innerHTML = trucks.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    if (current && trucks.includes(current)) truckSel.value = current;
   }
   const accounts = getAllAccounts();
   if (!accounts.length) {
@@ -937,13 +949,11 @@ function renderPresetAccountPicker() {
 }
 
 document.getElementById('addSelectedToPreset').onclick = () => {
-  const truck = document.getElementById('presetDefaultTruck').value;
   const checked = [...document.querySelectorAll('#presetAccountPicker .preset-pick:checked')];
   if (!checked.length) return alert('Select at least one account');
   checked.forEach(cb => {
     newPresetStopsTemp.push({
       customer: cb.dataset.customer,
-      truck: truck,
       color: cb.dataset.color || '#3b82f6'
     });
     cb.checked = false;
@@ -1159,12 +1169,22 @@ document.getElementById('addPresetStopBtn').onclick = () => {
 document.getElementById('saveNewPresetBtn').onclick = () => {
   const name = document.getElementById('newPresetName').value.trim();
   if (!name) return alert('Preset name required');
+  const truck = document.getElementById('presetTruck').value;
+  if (!truck) return alert('Pick a truck for this route');
   const stops = newPresetStopsTemp.filter(s => s.customer.trim());
-  if (!stops.length) return alert('Add at least one stop');
+  if (!stops.length) return alert('Add at least one account');
   if (editingPresetIndex >= 0 && presets[editingPresetIndex]) {
-    presets[editingPresetIndex] = { name, stops };
+    const oldName = presets[editingPresetIndex].name;
+    presets[editingPresetIndex] = { name, truck, stops };
+    Object.values(allData).forEach(day => {
+      if (!day.presetByTruck) return;
+      Object.keys(day.presetByTruck).forEach(t => {
+        if (day.presetByTruck[t] === oldName) day.presetByTruck[t] = name;
+      });
+    });
+    Object.keys(allData).forEach(saveDate);
   } else {
-    presets.push({ name, stops });
+    presets.push({ name, truck, stops });
   }
   savePresets();
   document.getElementById('newPresetName').value = '';
@@ -1189,7 +1209,7 @@ document.getElementById('applyDefaultsToday').onclick = () => {
         customer: name,
         color: d.color || '#3b82f6',
         driver: '',
-        truck: '',
+        truck: trucks[0] || '',
         notes: '',
         cartsPickedUp: 0,
         cartsDelivered: 0,
@@ -1204,7 +1224,7 @@ document.getElementById('applyDefaultsToday').onclick = () => {
     setStops(currentDate, dayStops);
     render();
   }
-  alert(added ? `Added ${added} account(s) to Unassigned for this day.` : 'All default accounts are already on this day.');
+  alert(added ? `Added ${added} account(s) to ${trucks[0] || 'the first truck'} for this day.` : 'All default accounts are already on this day.');
   defaultsModal.classList.remove('open');
 };
 document.getElementById('accountsBtn').onclick = () => { hideMapShowBoard(); setPeriod(accountsPeriod); accountsModal.classList.add('open'); };
