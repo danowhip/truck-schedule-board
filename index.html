@@ -8,10 +8,10 @@
   :root { --bg: #0c0e12; --card: rgba(26,29,36,0.7); --card-solid: #1a1d24; --accent: #60a5fa; --accent-glow: rgba(96,165,250,0.55); --text: #f3f4f6; --muted: #9ca3af; --border: rgba(96,165,250,0.35); --glass: rgba(18,20,26,0.8); }
   body { background: radial-gradient(ellipse at top, #151820 0%, #0c0e12 70%); }
   header { background: var(--glass); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
-  .snapshot { display:flex; gap:1rem; padding:0.75rem 1.25rem; background:var(--glass); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); flex-wrap:wrap; }
-  .snap-card { background:rgba(255,255,255,0.06); border:1px solid #60a5fa; border-radius:12px; padding:0.55rem 0.9rem; min-width:110px; box-shadow:0 0 0 1px rgba(96,165,250,0.4), 0 0 22px rgba(96,165,250,0.45), inset 0 0 12px rgba(96,165,250,0.08); }
-  .snap-card .label { font-size:0.85rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
-  .snap-card .value { font-size:1.35rem; font-weight:700; color:#60a5fa; }
+  .snapshot { display:flex; gap:0.5rem; padding:0.75rem 1rem; background:var(--glass); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); flex-wrap:nowrap; }
+  .snap-card { background:rgba(255,255,255,0.06); border:1px solid #60a5fa; border-radius:12px; padding:0.45rem 0.5rem; flex:1; min-width:0; box-shadow:0 0 0 1px rgba(96,165,250,0.4), 0 0 22px rgba(96,165,250,0.45), inset 0 0 12px rgba(96,165,250,0.08); }
+  .snap-card .label { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:.02em; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .snap-card .value { font-size:1.2rem; font-weight:700; color:#60a5fa; }
   .layout { display:flex; min-height:calc(100vh - 180px); }
   .sidebar { width:240px; background:var(--glass); backdrop-filter:blur(12px); border-right:1px solid #60a5fa; box-shadow:4px 0 24px rgba(96,165,250,0.25); padding:0.75rem; transition:width .2s; flex-shrink:0; display:flex; flex-direction:column; gap:0.5rem; overflow-y:auto; max-height:calc(100vh - 160px); }
   .sidebar.collapsed { width:52px; padding:0.75rem 0.35rem; gap:0.5rem; }
@@ -185,6 +185,7 @@
 <div class="modal" id="trucksModal">
   <div class="modal-content">
     <h2>Manage Trucks</h2>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Truck names are saved permanently. The second field is the route name that shows next to the truck. Applying a preset also puts that preset’s name next to the truck for those days.</p>
     <div id="trucksList"></div>
     <label>Add new truck name</label>
     <input type="text" id="newTruckName">
@@ -275,13 +276,18 @@
 const STORAGE_PREFIX = 'truck-schedule-';
 const DEFAULTS_KEY = 'truck-schedule-defaults';
 const PRESETS_KEY = 'truck-schedule-presets';
+const TRUCKS_KEY = 'truck-schedule-trucks';
+const ROUTES_KEY = 'truck-schedule-routes';
 let currentDate = new Date().toISOString().slice(0,10);
 let viewMode = 'day';
 let trucks = ['Truck 1', 'Truck 2', 'Truck 3', 'Truck 4'];
+let truckRoutes = {};
 let defaultStops = [];
 let presets = [];
 let allData = {};
 let sortables = [];
+let newPresetStopsTemp = [];
+let editingPresetIndex = -1;
 let accountsPeriod = 'all';
 
 const datePicker = document.getElementById('datePicker');
@@ -336,6 +342,23 @@ function loadDefaults() {
   } catch { defaultStops = []; }
 }
 function saveDefaults() { localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaultStops)); }
+function loadTrucks() {
+  try {
+    const raw = localStorage.getItem(TRUCKS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) trucks = parsed;
+    }
+  } catch {}
+  try {
+    const raw = localStorage.getItem(ROUTES_KEY);
+    if (raw) truckRoutes = JSON.parse(raw) || {};
+  } catch { truckRoutes = {}; }
+}
+function saveTrucks() {
+  localStorage.setItem(TRUCKS_KEY, JSON.stringify(trucks));
+  localStorage.setItem(ROUTES_KEY, JSON.stringify(truckRoutes));
+}
 
 function loadAll() {
   allData = {};
@@ -347,7 +370,7 @@ function loadAll() {
     }
   }
   const dates = Object.keys(allData).sort().reverse();
-  if (dates.length && allData[dates[0]].trucks) trucks = allData[dates[0]].trucks;
+  // Trucks come from their own saved list, not from a day
 }
 
 function saveDate(date) {
@@ -512,7 +535,9 @@ function renderDay(date, container, compact = false) {
       col.style.borderColor = c;
       col.style.boxShadow = `0 0 0 1px ${c}66, 0 0 28px ${c}80, inset 0 0 20px ${c}18`;
     }
-    col.innerHTML = `<div class="column-header" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0.6rem 0.8rem;font-weight:700;font-size:1.05rem;"><span>${colName}</span><span class="header-actions" style="display:flex;gap:0.4rem;align-items:center;flex-shrink:0;"><button class="add-accounts-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Accounts</button><button class="trip2-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
+    const routeLabel = (dayData.presetByTruck && dayData.presetByTruck[colName]) || truckRoutes[colName] || '';
+    const title = routeLabel ? `${colName} — ${escapeHtml(routeLabel)}` : colName;
+    col.innerHTML = `<div class="column-header" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:0.6rem 0.8rem;font-weight:700;font-size:1.05rem;"><span>${title}</span><span class="header-actions" style="display:flex;gap:0.4rem;align-items:center;flex-shrink:0;"><button class="add-accounts-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">+ Accounts</button><button class="trip2-btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
     container.appendChild(col);
     const body = col.querySelector('.column-body');
     setupColumnDrop(body, date, colName);
@@ -716,26 +741,37 @@ function saveEdit(id, date) {
 function manageTrucks() {
   const list = document.getElementById('trucksList');
   list.innerHTML = trucks.map((t, i) => `
-    <div style="display:flex;gap:0.5rem;margin:0.4rem 0;align-items:center;">
-      <input type="text" value="${escapeHtml(t)}" data-i="${i}" style="flex:1">
-      <button class="rename" data-i="${i}">Rename</button>
+    <div style="display:flex;gap:0.5rem;margin:0.4rem 0;align-items:center;flex-wrap:wrap;">
+      <input type="text" value="${escapeHtml(t)}" data-i="${i}" class="truck-name" style="flex:1;min-width:120px;" placeholder="Truck name">
+      <input type="text" value="${escapeHtml(truckRoutes[t] || '')}" data-i="${i}" class="route-name" style="flex:1;min-width:120px;" placeholder="Route name">
+      <button class="rename" data-i="${i}">Save</button>
       <button class="remove" data-i="${i}">Remove</button>
     </div>`).join('');
   list.querySelectorAll('.rename').forEach(btn => {
     btn.onclick = () => {
       const i = +btn.dataset.i;
-      const input = list.querySelector(`input[data-i="${i}"]`);
-      const newName = input.value.trim();
-      if (newName && newName !== trucks[i]) {
-        const old = trucks[i];
+      const nameInput = list.querySelector(`.truck-name[data-i="${i}"]`);
+      const routeInput = list.querySelector(`.route-name[data-i="${i}"]`);
+      const newName = nameInput.value.trim();
+      const newRoute = routeInput.value.trim();
+      const old = trucks[i];
+      if (newName && newName !== old) {
         trucks[i] = newName;
         Object.values(allData).forEach(day => {
           (day.stops || []).forEach(s => { if (s.truck === old) s.truck = newName; });
+          if (day.presetByTruck && day.presetByTruck[old]) {
+            day.presetByTruck[newName] = day.presetByTruck[old];
+            delete day.presetByTruck[old];
+          }
           day.trucks = trucks;
         });
+        if (truckRoutes[old]) { truckRoutes[newName] = truckRoutes[old]; delete truckRoutes[old]; }
         Object.keys(allData).forEach(saveDate);
-        manageTrucks(); render();
       }
+      if (newRoute) truckRoutes[trucks[i]] = newRoute;
+      else delete truckRoutes[trucks[i]];
+      saveTrucks();
+      manageTrucks(); render();
     };
   });
   list.querySelectorAll('.remove').forEach(btn => {
@@ -744,11 +780,13 @@ function manageTrucks() {
       const name = trucks[i];
       if (confirm(`Remove ${name}? Stops assigned to it will become unassigned.`)) {
         trucks.splice(i, 1);
+        delete truckRoutes[name];
         Object.values(allData).forEach(day => {
           (day.stops || []).forEach(s => { if (s.truck === name) s.truck = ''; });
           day.trucks = trucks;
         });
         Object.keys(allData).forEach(saveDate);
+        saveTrucks();
         manageTrucks(); render();
       }
     };
@@ -769,6 +807,7 @@ function renderPresetsList() {
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
         <button class="apply-today" data-i="${i}">Apply to this day</button>
         <button class="apply-select" data-i="${i}">Select days…</button>
+        <button class="edit-preset" data-i="${i}">Edit</button>
         <button class="del-preset" data-i="${i}">Delete</button>
       </div>
       <div class="day-picker" data-i="${i}" style="display:none;margin-top:0.5rem;padding:0.5rem;border:1px solid var(--border);border-radius:8px;background:#12151a;"></div>
@@ -778,6 +817,9 @@ function renderPresetsList() {
   });
   list.querySelectorAll('.apply-select').forEach(btn => {
     btn.onclick = () => openDayPicker(+btn.dataset.i);
+  });
+  list.querySelectorAll('.edit-preset').forEach(btn => {
+    btn.onclick = () => editPreset(+btn.dataset.i);
   });
   list.querySelectorAll('.del-preset').forEach(btn => {
     btn.onclick = () => {
@@ -828,6 +870,17 @@ function openDayPicker(index) {
   };
 }
 
+function editPreset(index) {
+  const preset = presets[index];
+  if (!preset) return;
+  editingPresetIndex = index;
+  document.getElementById('newPresetName').value = preset.name;
+  newPresetStopsTemp = (preset.stops || []).map(s => ({ customer: s.customer || '', truck: s.truck || '', color: s.color || '#3b82f6' }));
+  renderNewPresetStops();
+  renderPresetAccountPicker();
+  document.getElementById('saveNewPresetBtn').textContent = 'Update Preset';
+  document.querySelector('#presetsModal h3').textContent = 'Edit preset';
+}
 function applyPreset(index, dates) {
   const preset = presets[index];
   if (!preset) return;
@@ -847,6 +900,11 @@ function applyPreset(index, dates) {
       order: existing.length + i
     }));
     setStops(date, [...existing, ...newStops]);
+    if (!allData[date].presetByTruck) allData[date].presetByTruck = {};
+    (preset.stops || []).forEach(s => {
+      if (s.truck) allData[date].presetByTruck[s.truck] = preset.name;
+    });
+    saveDate(date);
   });
   render();
   alert(`Applied "${preset.name}" to ${dates.length} day(s).`);
@@ -1030,6 +1088,7 @@ document.getElementById('addTruckBtn').onclick = () => {
   if (name && !trucks.includes(name)) {
     trucks.push(name);
     document.getElementById('newTruckName').value = '';
+    saveTrucks();
     Object.keys(allData).forEach(d => { if (allData[d]) allData[d].trucks = trucks; saveDate(d); });
     manageTrucks(); render();
   }
@@ -1068,7 +1127,10 @@ document.getElementById('closeTrucksModal').onclick = () => trucksModal.classLis
 document.getElementById('manageDefaultsBtn').onclick = () => { hideMapShowBoard(); renderDefaultsList(); defaultsModal.classList.add('open'); };
 document.getElementById('managePresetsBtn').onclick = () => { 
   hideMapShowBoard();
+  editingPresetIndex = -1;
   newPresetStopsTemp = [];
+  document.getElementById('saveNewPresetBtn').textContent = 'Save Preset';
+  document.querySelector('#presetsModal h3').textContent = 'Create new preset';
   renderNewPresetStops();
   renderPresetAccountPicker();
   renderPresetsList(); 
@@ -1084,10 +1146,17 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
   if (!name) return alert('Preset name required');
   const stops = newPresetStopsTemp.filter(s => s.customer.trim());
   if (!stops.length) return alert('Add at least one stop');
-  presets.push({ name, stops });
+  if (editingPresetIndex >= 0 && presets[editingPresetIndex]) {
+    presets[editingPresetIndex] = { name, stops };
+  } else {
+    presets.push({ name, stops });
+  }
   savePresets();
   document.getElementById('newPresetName').value = '';
   newPresetStopsTemp = [];
+  editingPresetIndex = -1;
+  document.getElementById('saveNewPresetBtn').textContent = 'Save Preset';
+  document.querySelector('#presetsModal h3').textContent = 'Create new preset';
   renderNewPresetStops();
   renderPresetsList();
 };
@@ -1487,6 +1556,7 @@ function setupColumnDrop(body, date, truckName) {
 }
 loadDefaults();
 loadPresets();
+loadTrucks();
 loadAll();
 if (loadFromHash()) { /* data loaded from link */ }
 datePicker.value = currentDate;
