@@ -55,7 +55,9 @@
   .day-section h3 { margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
   .day-columns { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem; }
   .column { background: #1a1d24; border: 1px solid var(--border); border-radius: 10px; width: 100%; max-width: none; display: flex; flex-direction: column; }
-  .column-header button.trip2-btn { padding: 0.15rem 0.4rem; font-size: 0.7rem; margin-left: 0.4rem; }
+  .column-header { padding: 0.6rem 0.8rem; font-weight: 700; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 1.05rem; gap: 0.5rem; }
+  .column-header .header-actions { display: flex; gap: 0.4rem; align-items: center; flex-shrink: 0; }
+  .column-header button.trip2-btn { padding: 0.15rem 0.4rem; font-size: 0.7rem; margin-left: 0; }
   .column-body { flex: 1; padding: 0.4rem; min-height: 80px; }
   .trip-section { margin-bottom: 0.5rem; }
   .trip-header { font-size: 1rem; font-weight: 700; color: var(--muted); padding: 0.3rem 0.4rem 0.2rem; border-bottom: 1px dashed var(--border); margin-bottom: 0.3rem; }
@@ -510,7 +512,7 @@ function renderDay(date, container, compact = false) {
       col.style.borderColor = c;
       col.style.boxShadow = `0 0 0 1px ${c}66, 0 0 28px ${c}80, inset 0 0 20px ${c}18`;
     }
-    col.innerHTML = `<div class="column-header">${colName}<span class="count"></span><button class="add-accounts-btn" style="padding:0.15rem 0.45rem;font-size:0.7rem;">+ Accounts</button><button class="trip2-btn">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
+    col.innerHTML = `<div class="column-header"><span>${colName}</span><span class="header-actions"><button class="add-accounts-btn" style="padding:0.15rem 0.45rem;font-size:0.7rem;">+ Accounts</button><button class="trip2-btn">${hasTrip2 ? 'Hide Trip 2' : '+ Trip 2'}</button></span></div><div class="column-body" data-date="${date}" data-truck="${colName}"></div>`;
     container.appendChild(col);
     const body = col.querySelector('.column-body');
     setupColumnDrop(body, date, colName);
