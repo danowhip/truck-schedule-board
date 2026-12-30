@@ -109,6 +109,7 @@
     <button id="viewWeek">Week Ahead</button>
   </div>
   <button id="addStopBtn">+ Add Stop</button>
+  <button id="clearDayBtn">Clear day</button>
   <button id="accountsBtn">Accounts</button>
   <button id="shareBtn">Copy Share Link</button>
   <div class="settings">
@@ -541,7 +542,12 @@ function renderDay(date, container, compact = false) {
     container.appendChild(col);
     const body = col.querySelector('.column-body');
     setupColumnDrop(body, date, colName);
-    const colStops = stops.filter(s => (s.truck || 'Unassigned') === colName).sort((a,b) => (a.order||0)-(b.order||0));
+    const knownTrucks = new Set(trucks);
+    const colStops = stops.filter(s => {
+      const t = s.truck || '';
+      if (colName === 'Unassigned') return !t || !knownTrucks.has(t);
+      return t === colName;
+    }).sort((a,b) => (a.order||0)-(b.order||0));
 
     col.querySelector('.add-accounts-btn').onclick = (e) => {
       e.stopPropagation();
@@ -1121,6 +1127,15 @@ document.getElementById('viewDay').onclick = () => { viewMode = 'day'; setViewBu
 document.getElementById('viewWeek').onclick = () => { viewMode = 'week'; setViewButtons(); render(); };
 
 document.getElementById('addStopBtn').onclick = openAdd;
+document.getElementById('clearDayBtn').onclick = () => {
+  if (!confirm('Clear all stops for this day? This cannot be undone.')) return;
+  setStops(currentDate, []);
+  if (allData[currentDate]) {
+    allData[currentDate].presetByTruck = {};
+    saveDate(currentDate);
+  }
+  render();
+};
 document.getElementById('cancelModal').onclick = () => stopModal.classList.remove('open');
 document.getElementById('manageTrucksBtn').onclick = () => { hideMapShowBoard(); manageTrucks(); };
 document.getElementById('closeTrucksModal').onclick = () => trucksModal.classList.remove('open');
