@@ -228,13 +228,8 @@
     <input type="text" id="newPresetName" placeholder="e.g. Monday Standard">
     <label style="margin-top:0.6rem;">Truck this route is for</label>
     <select id="presetTruck" style="width:100%;margin-bottom:0.5rem;"></select>
-    <label>Accounts on this route</label>
-    <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;margin-bottom:0.4rem;">
-      <button type="button" id="addSelectedToPreset">Add selected</button>
-    </div>
-    <div id="presetAccountPicker" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:0.4rem;margin-bottom:0.5rem;"></div>
-    <div id="newPresetStops"></div>
-    <button type="button" id="addPresetStopBtn" style="margin:0.4rem 0;">+ Add one-off account</button>
+    <label>Accounts on this route (check the ones you want)</label>
+    <div id="presetAccountPicker" style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:0.4rem;margin:0.4rem 0 0.6rem;"></div>
     <div class="modal-actions">
       <button type="button" id="saveNewPresetBtn">Save Preset</button>
       <button type="button" id="closePresetsModal">Close</button>
@@ -820,16 +815,12 @@ function renderPresetsList() {
       <strong>${escapeHtml(p.name)}</strong>
       <div class="preset-stops">${p.truck ? escapeHtml(p.truck) + ' · ' : ''}${(p.stops || []).map(s => escapeHtml(s.customer)).join(', ') || 'No accounts'}</div>
       <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.4rem;">
-        <button class="apply-today" data-i="${i}">Apply to this day</button>
-        <button class="apply-select" data-i="${i}">Select days…</button>
+        <button class="apply-select" data-i="${i}">Apply…</button>
         <button class="edit-preset" data-i="${i}">Edit</button>
         <button class="del-preset" data-i="${i}">Delete</button>
       </div>
       <div class="day-picker" data-i="${i}" style="display:none;margin-top:0.5rem;padding:0.5rem;border:1px solid var(--border);border-radius:8px;background:#12151a;"></div>
     </div>`).join('');
-  list.querySelectorAll('.apply-today').forEach(btn => {
-    btn.onclick = () => applyPreset(+btn.dataset.i, [currentDate]);
-  });
   list.querySelectorAll('.apply-select').forEach(btn => {
     btn.onclick = () => openDayPicker(+btn.dataset.i);
   });
@@ -852,35 +843,33 @@ function openDayPicker(index) {
   if (!picker) return;
   if (picker.style.display === 'block') { picker.style.display = 'none'; return; }
   document.querySelectorAll('.day-picker').forEach(p => p.style.display = 'none');
-  const days = [];
-  for (let i = 0; i < 14; i++) {
-    const d = addDays(currentDate, i);
-    const dt = parseDate(d);
-    const names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-    days.push({ date: d, label: names[dt.getDay()] + ' ' + d });
-  }
+  const dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   picker.innerHTML = `
-    <div style="font-size:0.9rem;font-weight:700;margin-bottom:0.4rem;">Apply to these days</div>
-    <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-bottom:0.4rem;">
-      <button type="button" class="dp-all">All 14</button>
-      <button type="button" class="dp-mon">Mondays</button>
-      <button type="button" class="dp-week">Weekdays</button>
-      <button type="button" class="dp-none">Clear</button>
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:0.4rem;">Which days of the week?</div>
+    <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.6rem;">
+      ${dayNames.map((n, i) => `<label style="display:flex;align-items:center;gap:0.3rem;font-weight:600;"><input type="checkbox" class="dp-dow" data-dow="${i+1 === 7 ? 0 : i+1}" style="width:18px;height:18px;"> ${n}</label>`).join('')}
     </div>
-    <div style="display:flex;flex-direction:column;gap:0.25rem;max-height:220px;overflow-y:auto;">
-      ${days.map(d => `<label style="display:flex;align-items:center;gap:0.5rem;font-size:0.95rem;font-weight:600;"><input type="checkbox" class="dp-check" data-date="${d.date}" style="width:18px;height:18px;"> ${d.label}</label>`).join('')}
+    <div style="font-size:0.9rem;font-weight:700;margin-bottom:0.4rem;">How far out?</div>
+    <div style="display:flex;gap:0.4rem;margin-bottom:0.6rem;">
+      <label style="display:flex;align-items:center;gap:0.3rem;font-weight:600;"><input type="radio" name="dp-range-${index}" class="dp-range" value="1" checked style="width:18px;height:18px;"> This week</label>
+      <label style="display:flex;align-items:center;gap:0.3rem;font-weight:600;"><input type="radio" name="dp-range-${index}" class="dp-range" value="2" style="width:18px;height:18px;"> Next 2 weeks</label>
     </div>
-    <div style="margin-top:0.5rem;"><button type="button" class="dp-apply">Apply selected</button></div>`;
+    <button type="button" class="dp-apply">Apply</button>`;
   picker.style.display = 'block';
-  const setChecks = (fn) => picker.querySelectorAll('.dp-check').forEach(cb => { cb.checked = fn(cb.dataset.date); });
-  picker.querySelector('.dp-all').onclick = () => setChecks(() => true);
-  picker.querySelector('.dp-none').onclick = () => setChecks(() => false);
-  picker.querySelector('.dp-mon').onclick = () => setChecks(d => parseDate(d).getDay() === 1);
-  picker.querySelector('.dp-week').onclick = () => setChecks(d => { const day = parseDate(d).getDay(); return day >= 1 && day <= 5; });
   picker.querySelector('.dp-apply').onclick = () => {
-    const selected = [...picker.querySelectorAll('.dp-check:checked')].map(cb => cb.dataset.date);
-    if (!selected.length) return alert('Select at least one day');
-    applyPreset(index, selected);
+    const dows = [...picker.querySelectorAll('.dp-dow:checked')].map(cb => +cb.dataset.dow);
+    if (!dows.length) return alert('Pick at least one day of the week');
+    const weeks = +picker.querySelector('.dp-range:checked').value;
+    const start = startOfWeek(currentDate);
+    const dates = [];
+    for (let w = 0; w < weeks; w++) {
+      for (let d = 0; d < 7; d++) {
+        const date = addDays(start, w * 7 + d);
+        if (dows.includes(parseDate(date).getDay())) dates.push(date);
+      }
+    }
+    if (!dates.length) return alert('No matching days in that range');
+    applyPreset(index, dates);
     picker.style.display = 'none';
   };
 }
@@ -890,11 +879,7 @@ function editPreset(index) {
   if (!preset) return;
   editingPresetIndex = index;
   document.getElementById('newPresetName').value = preset.name;
-  const truckSel = document.getElementById('presetTruck');
-  if (truckSel && preset.truck) truckSel.value = preset.truck;
-  newPresetStopsTemp = (preset.stops || []).map(s => ({ customer: s.customer || '', color: s.color || '#3b82f6' }));
-  renderNewPresetStops();
-  renderPresetAccountPicker();
+  renderPresetAccountPicker(preset);
   document.getElementById('saveNewPresetBtn').textContent = 'Update Preset';
   document.querySelector('#presetsModal h3').textContent = 'Edit preset';
 }
@@ -1171,8 +1156,9 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
   if (!name) return alert('Preset name required');
   const truck = document.getElementById('presetTruck').value;
   if (!truck) return alert('Pick a truck for this route');
-  const stops = newPresetStopsTemp.filter(s => s.customer.trim());
-  if (!stops.length) return alert('Add at least one account');
+  const checked = [...document.querySelectorAll('#presetAccountPicker .preset-pick:checked')];
+  if (!checked.length) return alert('Check at least one account');
+  const stops = checked.map(cb => ({ customer: cb.dataset.customer, color: cb.dataset.color || '#3b82f6' }));
   if (editingPresetIndex >= 0 && presets[editingPresetIndex]) {
     const oldName = presets[editingPresetIndex].name;
     presets[editingPresetIndex] = { name, truck, stops };
@@ -1188,11 +1174,10 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
   }
   savePresets();
   document.getElementById('newPresetName').value = '';
-  newPresetStopsTemp = [];
   editingPresetIndex = -1;
   document.getElementById('saveNewPresetBtn').textContent = 'Save Preset';
   document.querySelector('#presetsModal h3').textContent = 'Create new preset';
-  renderNewPresetStops();
+  renderPresetAccountPicker();
   renderPresetsList();
 };
 document.getElementById('closeDefaultsModal').onclick = () => defaultsModal.classList.remove('open');
