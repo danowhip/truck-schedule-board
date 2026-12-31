@@ -933,61 +933,6 @@ function renderPresetAccountPicker() {
     </label>`).join('');
 }
 
-document.getElementById('addSelectedToPreset').onclick = () => {
-  const checked = [...document.querySelectorAll('#presetAccountPicker .preset-pick:checked')];
-  if (!checked.length) return alert('Select at least one account');
-  checked.forEach(cb => {
-    newPresetStopsTemp.push({
-      customer: cb.dataset.customer,
-      color: cb.dataset.color || '#3b82f6'
-    });
-    cb.checked = false;
-  });
-  renderNewPresetStops();
-};
-function renderNewPresetStops() {
-  const container = document.getElementById('newPresetStops');
-  if (!newPresetStopsTemp.length) {
-    container.innerHTML = '<div class="empty">Tap "+ Add account to route" below</div>';
-    return;
-  }
-  const known = getAllAccounts();
-  const options = '<option value="">— select or type below —</option>' + known.map(a => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}</option>`).join('');
-  container.innerHTML = newPresetStopsTemp.map((s, i) => `
-    <div style="border:1px solid var(--border);border-radius:8px;padding:0.6rem;margin:0.4rem 0;background:#1a1d24;">
-      <label style="margin:0 0 0.2rem;font-size:0.75rem;">Account</label>
-      <select data-i="${i}" class="ps-known" style="width:100%;margin-bottom:0.3rem;">${options}</select>
-      <input type="text" value="${escapeHtml(s.customer)}" placeholder="Or type a new account name" data-i="${i}" class="ps-cust" style="width:100%;margin-bottom:0.4rem;">
-      <div style="display:flex;gap:0.4rem;align-items:center;">
-        <select data-i="${i}" class="ps-truck" style="flex:1;">${'<option value="">Unassigned</option>' + trucks.map(t => `<option value="${escapeHtml(t)}" ${s.truck===t?'selected':''}>${escapeHtml(t)}</option>`).join('')}</select>
-        <input type="color" value="${s.color || '#3b82f6'}" data-i="${i}" class="ps-color" style="width:42px;">
-        <button type="button" class="ps-del" data-i="${i}">Remove</button>
-      </div>
-    </div>`).join('');
-  container.querySelectorAll('.ps-del').forEach(btn => {
-    btn.onclick = () => { newPresetStopsTemp.splice(+btn.dataset.i, 1); renderNewPresetStops(); };
-  });
-  container.querySelectorAll('.ps-known').forEach(sel => {
-    sel.onchange = () => {
-      const i = +sel.dataset.i;
-      if (sel.value) {
-        newPresetStopsTemp[i].customer = sel.value;
-        const knownAcc = known.find(a => a.name === sel.value);
-        if (knownAcc) newPresetStopsTemp[i].color = knownAcc.color;
-        renderNewPresetStops();
-      }
-    };
-  });
-  container.querySelectorAll('.ps-cust').forEach(inp => {
-    inp.oninput = () => { newPresetStopsTemp[+inp.dataset.i].customer = inp.value; };
-  });
-  container.querySelectorAll('.ps-truck').forEach(sel => {
-    sel.onchange = () => { newPresetStopsTemp[+sel.dataset.i].truck = sel.value; };
-  });
-  container.querySelectorAll('.ps-color').forEach(inp => {
-    inp.oninput = () => { newPresetStopsTemp[+inp.dataset.i].color = inp.value; };
-  });
-}
 function renderDefaultsList() {
   const list = document.getElementById('defaultsList');
   if (!defaultStops.length) {
@@ -1138,19 +1083,13 @@ document.getElementById('manageDefaultsBtn').onclick = () => { hideMapShowBoard(
 document.getElementById('managePresetsBtn').onclick = () => { 
   hideMapShowBoard();
   editingPresetIndex = -1;
-  newPresetStopsTemp = [];
   document.getElementById('saveNewPresetBtn').textContent = 'Save Preset';
   document.querySelector('#presetsModal h3').textContent = 'Create new preset';
-  renderNewPresetStops();
   renderPresetAccountPicker();
   renderPresetsList(); 
   presetsModal.classList.add('open'); 
 };
 document.getElementById('closePresetsModal').onclick = () => presetsModal.classList.remove('open');
-document.getElementById('addPresetStopBtn').onclick = () => {
-  newPresetStopsTemp.push({ customer: '', truck: '', color: '#3b82f6' });
-  renderNewPresetStops();
-};
 document.getElementById('saveNewPresetBtn').onclick = () => {
   const name = document.getElementById('newPresetName').value.trim();
   if (!name) return alert('Preset name required');
