@@ -124,6 +124,7 @@
   <div class="snap-card"><div class="label">Total stops</div><div class="value" id="snapStops">0</div></div>
   <div class="snap-card"><div class="label">Carts picked up</div><div class="value" id="snapPicked">0</div></div>
   <div class="snap-card"><div class="label">Carts dropped off</div><div class="value" id="snapDelivered">0</div></div>
+  <div class="snap-card"><div class="label">Bags picked up</div><div class="value" id="snapBags">0</div></div>
   <div class="snap-card"><div class="label">Miles traveled</div><div class="value" id="snapMiles">0</div></div>
 </div>
 <div class="layout">
@@ -240,6 +241,10 @@
       <input type="color" id="newDefaultColor" value="#3b82f6" style="width:50px;padding:2px;">
       <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:120px;">
       <input type="text" id="newDefaultAddress" placeholder="Address" style="flex:2;min-width:160px;">
+      <select id="newDefaultType" style="min-width:90px;">
+        <option value="carts">Carts</option>
+        <option value="bags">Bags</option>
+      </select>
       <button type="button" id="addDefaultBtn">Add</button>
     </div>
     <div class="modal-actions">
@@ -393,14 +398,22 @@ function setStops(date, stops) {
   saveDate(date);
 }
 
+function getAccountType(name) {
+  const d = defaultStops.find(x => (x.customer || '').trim().toLowerCase() === (name || '').trim().toLowerCase());
+  return (d && d.type) || 'carts';
+}
 function computeDayTotals(date) {
   const stops = getStops(date);
-  let picked = 0, delivered = 0;
+  let picked = 0, delivered = 0, bags = 0;
   stops.forEach(s => {
-    picked += Number(s.cartsPickedUp) || 0;
-    delivered += Number(s.cartsDelivered) || 0;
+    if (getAccountType(s.customer) === 'bags') {
+      bags += Number(s.cartsPickedUp) || 0;
+    } else {
+      picked += Number(s.cartsPickedUp) || 0;
+      delivered += Number(s.cartsDelivered) || 0;
+    }
   });
-  return { picked, delivered };
+  return { picked, delivered, bags };
 }
 
 function getDateRangeForPeriod(period) {
@@ -479,13 +492,14 @@ function makeShareLink() {
 }
 
 function updateSummary() {
-  const { picked, delivered } = computeDayTotals(currentDate);
+  const { picked, delivered, bags } = computeDayTotals(currentDate);
   const stops = getStops(currentDate);
   const trucksOnRoad = new Set(stops.map(s => s.truck).filter(Boolean)).size;
   document.getElementById('snapTrucks').textContent = trucksOnRoad;
   document.getElementById('snapStops').textContent = stops.length;
   document.getElementById('snapPicked').textContent = picked;
   document.getElementById('snapDelivered').textContent = delivered;
+  document.getElementById('snapBags').textContent = bags;
   // Miles placeholder – updated by route calculation
   const miles = window._dayMiles || 0;
   document.getElementById('snapMiles').textContent = miles.toFixed(1);
@@ -639,19 +653,22 @@ function makeCard(stop, date) {
   card.style.setProperty('--cat-color', color);
   const picked = Number(stop.cartsPickedUp) || 0;
   const delivered = Number(stop.cartsDelivered) || 0;
+  const isBags = getAccountType(stop.customer) === 'bags';
+  const pickedLabel = isBags ? 'Bags picked up' : 'Picked up';
+  const deliveredLabel = isBags ? 'Bags dropped off' : 'Dropped off';
   card.innerHTML = `
     <h4>${escapeHtml(stop.customer || 'Untitled')}</h4>
     ${stop.driver ? `<div class="meta">Driver: ${escapeHtml(stop.driver)}</div>` : ''}
     ${stop.notes ? `<div class="notes">${escapeHtml(stop.notes)}</div>` : ''}
     <div class="carts">
       <div class="cart-group">
-        <span>Picked up</span>
+        <span>${pickedLabel}</span>
         <button class="dec-picked">−</button>
         <span class="cart-count picked-count">${picked}</span>
         <button class="inc-picked">+</button>
       </div>
       <div class="cart-group">
-        <span>Dropped off</span>
+        <span>${deliveredLabel}</span>
         <button class="dec-delivered">−</button>
         <span class="cart-count delivered-count">${delivered}</span>
         <button class="inc-delivered">+</button>
@@ -959,6 +976,10 @@ function renderDefaultsList() {
       <input type="color" value="${d.color || '#3b82f6'}" data-i="${i}" class="color-in" style="width:40px;padding:2px;">
       <input type="text" value="${escapeHtml(d.customer)}" data-i="${i}" class="name-in" placeholder="Account name" style="flex:1;min-width:120px;">
       <input type="text" value="${escapeHtml(d.address || '')}" data-i="${i}" class="addr-in" placeholder="Address" style="flex:2;min-width:180px;">
+      <select data-i="${i}" class="type-in" style="min-width:90px;">
+        <option value="carts" ${(d.type || 'carts') === 'carts' ? 'selected' : ''}>Carts</option>
+        <option value="bags" ${d.type === 'bags' ? 'selected' : ''}>Bags</option>
+      </select>
       <button class="del-def" data-i="${i}">Remove</button>
     </div>`).join('');
   list.querySelectorAll('.name-in').forEach(inp => {
@@ -974,6 +995,14 @@ function renderDefaultsList() {
       const i = +inp.dataset.i;
       defaultStops[i].address = inp.value;
       saveDefaults();
+    };
+  });
+  list.querySelectorAll('.type-in').forEach(sel => {
+    sel.onchange = () => {
+      const i = +sel.dataset.i;
+      defaultStops[i].type = sel.value;
+      saveDefaults();
+      render();
     };
   });
   list.querySelectorAll('.color-in').forEach(inp => {
@@ -1008,10 +1037,15 @@ function renderAccounts() {
     const existing = totalsMap.get(name);
     const def = defaultStops.find(d => (d.customer || '').trim() === name);
     const color = (def && def.color) || (existing && existing.color) || '#3b82f6';
+    const type = (def && def.type) || 'carts';
+    const picked = existing ? existing.picked : 0;
+    const delivered = existing ? existing.delivered : 0;
     return {
       name,
-      picked: existing ? existing.picked : 0,
-      delivered: existing ? existing.delivered : 0,
+      type,
+      cartsPicked: type === 'bags' ? 0 : picked,
+      cartsDelivered: type === 'bags' ? 0 : delivered,
+      bagsPicked: type === 'bags' ? picked : 0,
       color
     };
   }).sort((a, b) => {
@@ -1026,20 +1060,22 @@ function renderAccounts() {
     content.innerHTML = `<div class="empty">No accounts yet${rangeLabel}</div>`;
     return;
   }
-  let totalPicked = 0, totalDelivered = 0;
-  accounts.forEach(a => { totalPicked += a.picked; totalDelivered += a.delivered; });
+  let totalCartsPicked = 0, totalCartsDelivered = 0, totalBags = 0;
+  accounts.forEach(a => { totalCartsPicked += a.cartsPicked; totalCartsDelivered += a.cartsDelivered; totalBags += a.bagsPicked; });
   content.innerHTML = `
     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem;">${rangeLabel || 'All recorded days'}</div>
     <table class="accounts-table">
-      <thead><tr><th>Account</th><th>Picked up</th><th>Dropped off</th></tr></thead>
+      <thead><tr><th>Account</th><th>Type</th><th>Carts up</th><th>Carts off</th><th>Bags up</th></tr></thead>
       <tbody>
         ${accounts.map(a => `<tr>
           <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${a.color};margin-right:6px;"></span>${escapeHtml(a.name)}</td>
-          <td>${a.picked}</td>
-          <td>${a.delivered}</td>
+          <td>${a.type === 'bags' ? 'Bags' : 'Carts'}</td>
+          <td>${a.cartsPicked}</td>
+          <td>${a.cartsDelivered}</td>
+          <td>${a.bagsPicked}</td>
         </tr>`).join('')}
       </tbody>
-      <tfoot><tr style="font-weight:600;"><td>Total</td><td>${totalPicked}</td><td>${totalDelivered}</td></tr></tfoot>
+      <tfoot><tr style="font-weight:600;"><td>Total</td><td></td><td>${totalCartsPicked}</td><td>${totalCartsDelivered}</td><td>${totalBags}</td></tr></tfoot>
     </table>`;
 }
 
@@ -1067,10 +1103,12 @@ document.getElementById('addDefaultBtn').onclick = () => {
   const name = document.getElementById('newDefaultName').value.trim();
   const color = document.getElementById('newDefaultColor').value;
   const address = document.getElementById('newDefaultAddress').value.trim();
+  const type = document.getElementById('newDefaultType').value;
   if (name) {
-    defaultStops.push({ customer: name, color, address });
+    defaultStops.push({ customer: name, color, address, type });
     document.getElementById('newDefaultName').value = '';
     document.getElementById('newDefaultAddress').value = '';
+    document.getElementById('newDefaultType').value = 'carts';
     saveDefaults();
     renderDefaultsList();
     renderAccountsDragList();
