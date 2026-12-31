@@ -112,7 +112,6 @@
   </div>
   <button id="addStopBtn">+ Add Stop</button>
   <button id="clearDayBtn">Clear day</button>
-  <button id="accountsBtn">Accounts</button>
   <button id="shareBtn">Copy Share Link</button>
   <div class="settings">
         <button id="exportBtn">Export</button>
@@ -132,7 +131,6 @@
     <button class="side-btn" id="toggleSidebar">☰ <span class="side-label">Menu</span></button>
     <button class="side-btn" id="viewBoardBtn">📋 <span class="side-label">Schedule</span></button>
     <button class="side-btn" id="viewMapBtn">🗺️ <span class="side-label">Map & Routes</span></button>
-    <button class="side-btn" id="manageDefaultsBtn">⭐ <span class="side-label">Default Accounts</span></button>
     <button class="side-btn" id="managePresetsBtn">📁 <span class="side-label">Preset Routes</span></button>
     <button class="side-btn" id="manageTrucksBtn">🚚 <span class="side-label">Trucks</span></button>
     <button class="side-btn" id="accountsBtn">📊 <span class="side-label">Accounts</span></button>
@@ -199,24 +197,6 @@
   </div>
 </div>
 
-<div class="modal" id="defaultsModal">
-  <div class="modal-content">
-    <h2>Default Accounts</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">This is your master list of accounts (the places your trucks stop). Anything you add here immediately appears in the sidebar so you can drag it onto a truck when you need it. Days start empty — you decide which accounts go where.</p>
-    <div id="defaultsList"></div>
-    <label>Add default account</label>
-    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-      <input type="color" id="newDefaultColor" value="#3b82f6" style="width:50px;padding:2px;">
-      <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:140px;">
-      <button type="button" id="addDefaultBtn">Add</button>
-    </div>
-    <div class="modal-actions">
-      <button type="button" id="applyDefaultsToday">Apply to this day</button>
-      <button type="button" id="closeDefaultsModal">Done</button>
-    </div>
-  </div>
-</div>
-
 <div class="modal" id="presetsModal">
   <div class="modal-content">
     <h2>Preset Routes</h2>
@@ -251,7 +231,17 @@
 
 <div class="modal" id="accountsModal">
   <div class="modal-content">
-    <h2>Account Totals</h2>
+    <h2>Accounts</h2>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Your master list of accounts. Add them here and they show in the sidebar to drag onto a truck. Totals update as you record carts.</p>
+    <div id="defaultsList"></div>
+    <label>Add account</label>
+    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.8rem;">
+      <input type="color" id="newDefaultColor" value="#3b82f6" style="width:50px;padding:2px;">
+      <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:140px;">
+      <button type="button" id="addDefaultBtn">Add</button>
+    </div>
+    <hr style="border-color:var(--border);margin:0.8rem 0;">
+    <h3 style="margin:0.3rem 0;font-size:1rem;">Cart totals</h3>
     <div class="period-tabs">
       <button id="periodAll" class="active">All Time</button>
       <button id="periodWeek">This Week</button>
@@ -261,7 +251,7 @@
     </div>
     <div id="accountsContent"></div>
     <div class="modal-actions">
-      <button type="button" id="closeAccountsModal">Close</button>
+      <button type="button" id="closeAccountsModal">Done</button>
     </div>
   </div>
 </div>
@@ -292,7 +282,6 @@ const board = document.getElementById('board');
 const summaryEl = document.getElementById('summary');
 const stopModal = document.getElementById('stopModal');
 const trucksModal = document.getElementById('trucksModal');
-const defaultsModal = document.getElementById('defaultsModal');
 const accountsModal = document.getElementById('accountsModal');
 const presetsModal = document.getElementById('presetsModal');
 
@@ -1079,7 +1068,12 @@ document.getElementById('clearDayBtn').onclick = () => {
 document.getElementById('cancelModal').onclick = () => stopModal.classList.remove('open');
 document.getElementById('manageTrucksBtn').onclick = () => { hideMapShowBoard(); manageTrucks(); };
 document.getElementById('closeTrucksModal').onclick = () => trucksModal.classList.remove('open');
-document.getElementById('manageDefaultsBtn').onclick = () => { hideMapShowBoard(); renderDefaultsList(); defaultsModal.classList.add('open'); };
+document.getElementById('accountsBtn').onclick = () => { 
+  hideMapShowBoard(); 
+  renderDefaultsList();
+  setPeriod(accountsPeriod); 
+  accountsModal.classList.add('open'); 
+};
 document.getElementById('managePresetsBtn').onclick = () => { 
   hideMapShowBoard();
   editingPresetIndex = -1;
@@ -1119,39 +1113,12 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
   renderPresetAccountPicker();
   renderPresetsList();
 };
-document.getElementById('closeDefaultsModal').onclick = () => defaultsModal.classList.remove('open');
-document.getElementById('applyDefaultsToday').onclick = () => {
-  if (!defaultStops.length) return alert('No default accounts set');
-  const dayStops = getStops(currentDate);
-  const existingNames = new Set(dayStops.map(s => (s.customer || '').trim()));
-  let added = 0;
-  defaultStops.forEach(d => {
-    const name = (d.customer || '').trim();
-    if (name && !existingNames.has(name)) {
-      dayStops.push({
-        id: uid(),
-        customer: name,
-        color: d.color || '#3b82f6',
-        driver: '',
-        truck: trucks[0] || '',
-        notes: '',
-        cartsPickedUp: 0,
-        cartsDelivered: 0,
-        trip: 1,
-        order: dayStops.length
-      });
-      existingNames.add(name);
-      added++;
-    }
-  });
-  if (added) {
-    setStops(currentDate, dayStops);
-    render();
-  }
-  alert(added ? `Added ${added} account(s) to ${trucks[0] || 'the first truck'} for this day.` : 'All default accounts are already on this day.');
-  defaultsModal.classList.remove('open');
+document.getElementById('accountsBtn').onclick = () => { 
+  hideMapShowBoard(); 
+  renderDefaultsList();
+  setPeriod(accountsPeriod); 
+  accountsModal.classList.add('open'); 
 };
-document.getElementById('accountsBtn').onclick = () => { hideMapShowBoard(); setPeriod(accountsPeriod); accountsModal.classList.add('open'); };
 document.getElementById('closeAccountsModal').onclick = () => accountsModal.classList.remove('open');
 
 document.getElementById('periodAll').onclick = () => setPeriod('all');
@@ -1203,7 +1170,7 @@ document.getElementById('importFile').onchange = (e) => {
   e.target.value = '';
 };
 
-[stopModal, trucksModal, defaultsModal, presetsModal, accountsModal].forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('open'); });
+[stopModal, trucksModal, presetsModal, accountsModal].forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('open'); });
 
 
 // ---- Map & Sidebar ----
@@ -1464,7 +1431,7 @@ function renderAccountsDragList() {
   if (!list) return;
   const accounts = getAllAccounts();
   if (!accounts.length) {
-    list.innerHTML = '<div class="empty" style="font-size:0.8rem;padding:0.5rem;">No accounts yet.<br>Open Default Accounts to add them.</div>';
+    list.innerHTML = '<div class="empty" style="font-size:0.8rem;padding:0.5rem;">No accounts yet.<br>Open Accounts to add them.</div>';
     return;
   }
   list.innerHTML = accounts.map(a => `
