@@ -134,6 +134,7 @@
     <button class="side-btn" id="managePresetsBtn">📁 <span class="side-label">Preset Routes</span></button>
     <button class="side-btn" id="manageTrucksBtn">🚚 <span class="side-label">Trucks</span></button>
     <button class="side-btn" id="accountsBtn">📊 <span class="side-label">Accounts</span></button>
+    <button class="side-btn" id="cartTotalsBtn">🛒 <span class="side-label">Cart Totals</span></button>
     <div class="sidebar-accounts" id="sidebarAccounts">
       <div class="side-label acct-header">Accounts (drag to a truck)</div>
       <div id="accountsDragList" style="overflow-y:auto;flex:1;min-height:140px;"></div>
@@ -232,7 +233,7 @@
 <div class="modal" id="accountsModal">
   <div class="modal-content">
     <h2>Accounts</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Your master list of accounts. Add them here and they show in the sidebar to drag onto a truck. Totals update as you record carts.</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Your master list of accounts. Add them here and they show in the sidebar to drag onto a truck.</p>
     <div id="defaultsList"></div>
     <label>Add account</label>
     <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.8rem;">
@@ -240,8 +241,16 @@
       <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:140px;">
       <button type="button" id="addDefaultBtn">Add</button>
     </div>
-    <hr style="border-color:var(--border);margin:0.8rem 0;">
-    <h3 style="margin:0.3rem 0;font-size:1rem;">Cart totals</h3>
+    <div class="modal-actions">
+      <button type="button" id="closeAccountsModal">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="cartTotalsModal">
+  <div class="modal-content">
+    <h2>Cart Totals</h2>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Running totals of carts picked up and dropped off per account. Updates as you record counts on the schedule.</p>
     <div class="period-tabs">
       <button id="periodAll" class="active">All Time</button>
       <button id="periodWeek">This Week</button>
@@ -251,7 +260,7 @@
     </div>
     <div id="accountsContent"></div>
     <div class="modal-actions">
-      <button type="button" id="closeAccountsModal">Done</button>
+      <button type="button" id="closeCartTotalsModal">Done</button>
     </div>
   </div>
 </div>
@@ -283,6 +292,7 @@ const summaryEl = document.getElementById('summary');
 const stopModal = document.getElementById('stopModal');
 const trucksModal = document.getElementById('trucksModal');
 const accountsModal = document.getElementById('accountsModal');
+const cartTotalsModal = document.getElementById('cartTotalsModal');
 const presetsModal = document.getElementById('presetsModal');
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
@@ -1113,13 +1123,13 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
   renderPresetAccountPicker();
   renderPresetsList();
 };
-document.getElementById('accountsBtn').onclick = () => { 
-  hideMapShowBoard(); 
-  renderDefaultsList();
-  setPeriod(accountsPeriod); 
-  accountsModal.classList.add('open'); 
-};
 document.getElementById('closeAccountsModal').onclick = () => accountsModal.classList.remove('open');
+document.getElementById('closeCartTotalsModal').onclick = () => cartTotalsModal.classList.remove('open');
+document.getElementById('cartTotalsBtn').onclick = () => {
+  hideMapShowBoard();
+  setPeriod(accountsPeriod);
+  cartTotalsModal.classList.add('open');
+};
 
 document.getElementById('periodAll').onclick = () => setPeriod('all');
 document.getElementById('periodWeek').onclick = () => setPeriod('week');
@@ -1170,7 +1180,7 @@ document.getElementById('importFile').onchange = (e) => {
   e.target.value = '';
 };
 
-[stopModal, trucksModal, presetsModal, accountsModal].forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('open'); });
+[stopModal, trucksModal, presetsModal, accountsModal, cartTotalsModal].forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.remove('open'); });
 
 
 // ---- Map & Sidebar ----
