@@ -233,12 +233,13 @@
 <div class="modal" id="accountsModal">
   <div class="modal-content">
     <h2>Accounts</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Your master list of accounts. Add them here and they show in the sidebar to drag onto a truck.</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Your master list of accounts. Add a name and address here — the address is used to build routes on the map. Accounts show in the sidebar to drag onto a truck.</p>
     <div id="defaultsList"></div>
     <label>Add account</label>
     <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-bottom:0.8rem;">
       <input type="color" id="newDefaultColor" value="#3b82f6" style="width:50px;padding:2px;">
-      <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:140px;">
+      <input type="text" id="newDefaultName" placeholder="Account name" style="flex:1;min-width:120px;">
+      <input type="text" id="newDefaultAddress" placeholder="Address" style="flex:2;min-width:160px;">
       <button type="button" id="addDefaultBtn">Add</button>
     </div>
     <div class="modal-actions">
@@ -939,9 +940,10 @@ function renderDefaultsList() {
     return;
   }
   list.innerHTML = defaultStops.map((d, i) => `
-    <div class="default-item">
+    <div class="default-item" style="flex-wrap:wrap;">
       <input type="color" value="${d.color || '#3b82f6'}" data-i="${i}" class="color-in" style="width:40px;padding:2px;">
-      <input type="text" value="${escapeHtml(d.customer)}" data-i="${i}" class="name-in">
+      <input type="text" value="${escapeHtml(d.customer)}" data-i="${i}" class="name-in" placeholder="Account name" style="flex:1;min-width:120px;">
+      <input type="text" value="${escapeHtml(d.address || '')}" data-i="${i}" class="addr-in" placeholder="Address" style="flex:2;min-width:180px;">
       <button class="del-def" data-i="${i}">Remove</button>
     </div>`).join('');
   list.querySelectorAll('.name-in').forEach(inp => {
@@ -950,6 +952,13 @@ function renderDefaultsList() {
       defaultStops[i].customer = inp.value;
       saveDefaults();
       renderAccountsDragList();
+    };
+  });
+  list.querySelectorAll('.addr-in').forEach(inp => {
+    inp.oninput = () => {
+      const i = +inp.dataset.i;
+      defaultStops[i].address = inp.value;
+      saveDefaults();
     };
   });
   list.querySelectorAll('.color-in').forEach(inp => {
@@ -1042,9 +1051,11 @@ document.getElementById('addTruckBtn').onclick = () => {
 document.getElementById('addDefaultBtn').onclick = () => {
   const name = document.getElementById('newDefaultName').value.trim();
   const color = document.getElementById('newDefaultColor').value;
+  const address = document.getElementById('newDefaultAddress').value.trim();
   if (name) {
-    defaultStops.push({ customer: name, color });
+    defaultStops.push({ customer: name, color, address });
     document.getElementById('newDefaultName').value = '';
+    document.getElementById('newDefaultAddress').value = '';
     saveDefaults();
     renderDefaultsList();
     renderAccountsDragList();
@@ -1302,17 +1313,27 @@ document.getElementById('showRouteBtn').onclick = async () => {
   if (!truck || !plantLatLng) return alert('Set plant and choose a truck');
   const stops = getStops(currentDate).filter(s => s.truck === truck);
   if (!stops.length) return alert('No stops for that truck today');
-  // For demo: use plant + a few sample offsets if no real coords stored
-  // In practice user would store lat/lng per account
-  const waypoints = [plantLatLng];
-  // Placeholder: offset plant for each stop so route shows
-  stops.forEach((s, i) => {
-    waypoints.push([plantLatLng[0] + (i+1)*0.02, plantLatLng[1] + (i+1)*0.015]);
-  });
-  waypoints.push(plantLatLng); // return
-  const coords = waypoints.map(ll => ll[1] + ',' + ll[0]).join(';');
-  const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+  const btn = document.getElementById('showRouteBtn');
+  btn.disabled = true;
+  btn.textContent = 'Building…';
   try {
+    const waypoints = [plantLatLng];
+    const missing = [];
+    for (const s of stops) {
+      const acct = defaultStops.find(d => (d.customer || '').trim().toLowerCase() === (s.customer || '').trim().toLowerCase());
+      const addr = (acct && acct.address) || s.address || '';
+      if (!addr.trim()) { missing.push(s.customer); continue; }
+      const ll = await geocode(addr);
+      if (ll) waypoints.push(ll);
+      else missing.push(s.customer);
+    }
+    if (waypoints.length < 2) {
+      alert('No addresses found. Add addresses in Accounts first.' + (missing.length ? '\nMissing: ' + missing.join(', ') : ''));
+      return;
+    }
+    waypoints.push(plantLatLng);
+    const coords = waypoints.map(ll => ll[1] + ',' + ll[0]).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
     const res = await fetch(url);
     const data = await res.json();
     if (data.routes && data.routes[0]) {
@@ -1320,19 +1341,25 @@ document.getElementById('showRouteBtn').onclick = async () => {
       const miles = (route.distance / 1609.34).toFixed(1);
       window._dayMiles = parseFloat(miles);
       updateSummary();
-      document.getElementById('routeInfo').textContent = `${miles} mi · ${Math.round(route.duration/60)} min`;
+      let info = `${miles} mi · ${Math.round(route.duration/60)} min`;
+      if (missing.length) info += ` · skipped: ${missing.join(', ')}`;
+      document.getElementById('routeInfo').textContent = info;
       if (routeLayer) map.removeLayer(routeLayer);
       routeLayer = L.geoJSON(route.geometry, {style: {color: '#60a5fa', weight: 5, opacity: 0.8}}).addTo(map);
       map.fitBounds(routeLayer.getBounds(), {padding: [30,30]});
-      // markers
       accountMarkers.forEach(m => m.remove());
       accountMarkers = [];
-      stops.forEach((s, i) => {
-        const m = L.circleMarker(waypoints[i+1], {radius: 8, color: s.color || '#60a5fa', fillOpacity: 0.9}).addTo(map).bindPopup(s.customer);
+      waypoints.slice(1, -1).forEach((ll, i) => {
+        const s = stops[i];
+        if (!s) return;
+        const m = L.circleMarker(ll, {radius: 8, color: s.color || '#60a5fa', fillOpacity: 0.9}).addTo(map).bindPopup(s.customer);
         accountMarkers.push(m);
       });
+    } else {
+      alert('Could not build a route for those addresses.');
     }
   } catch (e) { alert('Routing failed: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Show Route'; }
 };
 
 
