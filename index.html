@@ -131,7 +131,7 @@
   <div class="snap-card"><div class="label">Miles traveled</div><div class="value" id="snapMiles">0</div></div>
 </div>
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar collapsed" id="sidebar">
     <button class="side-btn" id="toggleSidebar">☰ <span class="side-label">Menu</span></button>
     <button class="side-btn" id="viewBoardBtn">📋 <span class="side-label">Schedule</span></button>
     <button class="side-btn" id="viewMapBtn">🗺️ <span class="side-label">Map & Routes</span></button>
@@ -1611,8 +1611,6 @@ datePicker.value = currentDate;
 setViewButtons();
 render();
 renderAccountsDragList();
-// Ensure sidebar starts expanded so accounts are visible
-document.getElementById('sidebar').classList.remove('collapsed');
 </script>
 </body>
 </html>
