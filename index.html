@@ -404,11 +404,14 @@ function getAccountType(name) {
   const d = defaultStops.find(x => (x.customer || '').trim().toLowerCase() === (name || '').trim().toLowerCase());
   return (d && d.type) || 'carts';
 }
+function stopType(stop) {
+  return stop.type || getAccountType(stop.customer);
+}
 function computeDayTotals(date) {
   const stops = getStops(date);
   let picked = 0, delivered = 0, bags = 0;
   stops.forEach(s => {
-    if (getAccountType(s.customer) === 'bags') {
+    if (stopType(s) === 'bags') {
       bags += Number(s.cartsPickedUp) || 0;
     } else {
       picked += Number(s.cartsPickedUp) || 0;
@@ -449,9 +452,13 @@ function computeAccountTotals(period = 'all') {
     (day.stops || []).forEach(s => {
       const name = (s.customer || '').trim();
       if (!name) return;
-      if (!accounts[name]) accounts[name] = { picked: 0, delivered: 0, color: getAccountColor(name) || s.color || '#3b82f6' };
-      accounts[name].picked += Number(s.cartsPickedUp) || 0;
-      accounts[name].delivered += Number(s.cartsDelivered) || 0;
+      if (!accounts[name]) accounts[name] = { cartsPicked: 0, cartsDelivered: 0, bagsPicked: 0, color: getAccountColor(name) || s.color || '#3b82f6' };
+      if (stopType(s) === 'bags') {
+        accounts[name].bagsPicked += Number(s.cartsPickedUp) || 0;
+      } else {
+        accounts[name].cartsPicked += Number(s.cartsPickedUp) || 0;
+        accounts[name].cartsDelivered += Number(s.cartsDelivered) || 0;
+      }
       const defColor = getAccountColor(name);
       if (defColor) accounts[name].color = defColor;
       else if (s.color) accounts[name].color = s.color;
@@ -655,7 +662,7 @@ function makeCard(stop, date) {
   card.style.setProperty('--cat-color', color);
   const picked = Number(stop.cartsPickedUp) || 0;
   const delivered = Number(stop.cartsDelivered) || 0;
-  const isBags = getAccountType(stop.customer) === 'bags';
+  const isBags = stopType(stop) === 'bags';
   const pickedLabel = isBags ? 'Bags picked up' : 'Carts picked up';
   const deliveredLabel = isBags ? 'Bags dropped off' : 'Carts dropped off';
   card.innerHTML = `
@@ -674,6 +681,9 @@ function makeCard(stop, date) {
         <span class="cart-count delivered-count">${delivered}</span>
         <button class="inc-delivered">+</button>
       </div>
+      <div class="cart-group">
+        <button class="type-toggle" style="padding:0.15rem 0.45rem;font-size:0.7rem;background:#1a1d24;color:#f3f4f6;border:1px solid rgba(96,165,250,0.4);border-radius:6px;">${isBags ? 'Switch to carts' : 'Switch to bags'}</button>
+      </div>
     </div>
     <div class="card-actions">
       <button class="edit">Edit</button>
@@ -681,6 +691,17 @@ function makeCard(stop, date) {
       <input class="note-input" value="${escapeHtml(stop.notes || '')}" placeholder="Notes">
     </div>`;
   card.querySelector('.edit').onclick = () => openEdit(stop, date);
+  const typeBtn = card.querySelector('.type-toggle');
+  if (typeBtn) {
+    typeBtn.onclick = () => {
+      const dayStops = getStops(date);
+      const s = dayStops.find(x => x.id === stop.id);
+      if (!s) return;
+      s.type = stopType(s) === 'bags' ? 'carts' : 'bags';
+      setStops(date, dayStops);
+      render();
+    };
+  }
   card.querySelector('.del').onclick = () => {
     if (confirm('Delete this stop for this day?')) {
       const dayStops = getStops(date).filter(s => s.id !== stop.id);
@@ -1050,15 +1071,11 @@ function renderAccounts() {
     const existing = totalsMap.get(name);
     const def = defaultStops.find(d => (d.customer || '').trim() === name);
     const color = (def && def.color) || (existing && existing.color) || '#3b82f6';
-    const type = (def && def.type) || 'carts';
-    const picked = existing ? existing.picked : 0;
-    const delivered = existing ? existing.delivered : 0;
     return {
       name,
-      type,
-      cartsPicked: type === 'bags' ? 0 : picked,
-      cartsDelivered: type === 'bags' ? 0 : delivered,
-      bagsPicked: type === 'bags' ? picked : 0,
+      cartsPicked: existing ? existing.cartsPicked : 0,
+      cartsDelivered: existing ? existing.cartsDelivered : 0,
+      bagsPicked: existing ? existing.bagsPicked : 0,
       color
     };
   }).sort((a, b) => {
@@ -1078,17 +1095,16 @@ function renderAccounts() {
   content.innerHTML = `
     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem;">${rangeLabel || 'All recorded days'}</div>
     <table class="accounts-table">
-      <thead><tr><th>Account</th><th>Type</th><th>Carts up</th><th>Carts off</th><th>Bags up</th></tr></thead>
+      <thead><tr><th>Account</th><th>Carts up</th><th>Carts off</th><th>Bags up</th></tr></thead>
       <tbody>
         ${accounts.map(a => `<tr>
           <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${a.color};margin-right:6px;"></span>${escapeHtml(a.name)}</td>
-          <td>${a.type === 'bags' ? 'Bags' : 'Carts'}</td>
           <td>${a.cartsPicked}</td>
           <td>${a.cartsDelivered}</td>
           <td>${a.bagsPicked}</td>
         </tr>`).join('')}
       </tbody>
-      <tfoot><tr style="font-weight:600;"><td>Total</td><td></td><td>${totalCartsPicked}</td><td>${totalCartsDelivered}</td><td>${totalBags}</td></tr></tfoot>
+      <tfoot><tr style="font-weight:600;"><td>Total</td><td>${totalCartsPicked}</td><td>${totalCartsDelivered}</td><td>${totalBags}</td></tr></tfoot>
     </table>`;
 }
 
@@ -1475,6 +1491,7 @@ document.getElementById('confirmAddAccounts').onclick = () => {
       cartsPickedUp: 0,
       cartsDelivered: 0,
       trip: trip || 1,
+      type: getAccountType(name),
       order: dayStops.length
     });
     existing.add(name);
