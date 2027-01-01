@@ -62,15 +62,16 @@
   .trip-section { margin-bottom: 0.5rem; }
   .trip-header { font-size: 1rem; font-weight: 700; color: var(--muted); padding: 0.3rem 0.4rem 0.2rem; border-bottom: 1px dashed var(--border); margin-bottom: 0.3rem; }
   .trip-divider { border: none; border-top: 2px solid #3b82f6; margin: 0.8rem 0.4rem; opacity: 0.6; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem; margin-bottom: 0.4rem; cursor: grab; position: relative; overflow: hidden; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem; margin-bottom: 0.4rem; cursor: grab; position: relative; }
   .card:active { cursor: grabbing; }
   .card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--cat-color, transparent); }
   .card h4 { margin: 0 0 0.2rem 0; font-size: 1.1rem; font-weight: 700; padding-left: 6px; }
   .card .meta { font-size: 0.95rem; color: var(--muted); padding-left: 6px; font-weight: 600; }
   .card .notes { font-size: 1rem; font-weight: 600; margin-top: 0.3rem; white-space: pre-wrap; padding-left: 6px; }
-  .carts { display: flex; gap: 0.6rem; margin-top: 0.4rem; padding-left: 6px; align-items: center; font-size: 1rem; font-weight: 600; flex-wrap: wrap; }
-  .cart-group { display: flex; align-items: center; gap: 0.25rem; }
-  .cart-group button { padding: 0.15rem 0.45rem; font-size: 0.85rem; min-width: 28px; }
+  .carts { display: flex; gap: 0.4rem; margin-top: 0.4rem; padding-left: 6px; align-items: center; font-size: 0.9rem; font-weight: 600; flex-wrap: wrap; }
+  .cart-group { display: flex; align-items: center; gap: 0.2rem; }
+  .cart-group button { padding: 0.1rem 0.35rem; font-size: 0.8rem; min-width: 24px; }
+  .type-toggle { padding: 0.15rem 0.4rem; font-size: 0.7rem; background: #1a1d24; color: #f3f4f6; border: 1px solid rgba(96,165,250,0.4); border-radius: 6px; white-space: nowrap; }
   .cart-count { min-width: 1.6em; text-align: center; font-weight: 600; }
   .card-actions { margin-top: 0.3rem; display: flex; gap: 0.3rem; padding-left: 6px; align-items: center; }
   .card-actions button { padding: 0.15rem 0.4rem; font-size: 0.7rem; flex-shrink: 0; }
@@ -682,7 +683,7 @@ function makeCard(stop, date) {
         <button class="inc-delivered">+</button>
       </div>
       <div class="cart-group">
-        <button class="type-toggle" style="padding:0.15rem 0.45rem;font-size:0.7rem;background:#1a1d24;color:#f3f4f6;border:1px solid rgba(96,165,250,0.4);border-radius:6px;">${isBags ? 'Switch to carts' : 'Switch to bags'}</button>
+        <button class="type-toggle">${isBags ? 'Carts' : 'Bags'}</button>
       </div>
     </div>
     <div class="card-actions">
