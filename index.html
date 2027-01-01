@@ -72,8 +72,10 @@
   .cart-group { display: flex; align-items: center; gap: 0.25rem; }
   .cart-group button { padding: 0.15rem 0.45rem; font-size: 0.85rem; min-width: 28px; }
   .cart-count { min-width: 1.6em; text-align: center; font-weight: 600; }
-  .card-actions { margin-top: 0.3rem; display: flex; gap: 0.3rem; padding-left: 6px; }
-  .card-actions button { padding: 0.15rem 0.4rem; font-size: 0.7rem; }
+  .card-actions { margin-top: 0.3rem; display: flex; gap: 0.3rem; padding-left: 6px; align-items: center; }
+  .card-actions button { padding: 0.15rem 0.4rem; font-size: 0.7rem; flex-shrink: 0; }
+  .card-actions .note-input { flex: 1; min-width: 0; background: #1a1d24; color: #f3f4f6; border: 1px solid rgba(96,165,250,0.4); border-radius: 6px; padding: 0.2rem 0.4rem; font-size: 0.75rem; }
+  .card-actions .note-input::placeholder { color: #9ca3af; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: flex-start; justify-content: center; z-index: 1000; padding: 1rem; overflow-y: auto; }
   .modal.open { display: flex; }
   .modal-content { background: #1e2128; padding: 1.25rem; border-radius: 10px; width: 90%; max-width: 640px; border: 1px solid var(--border); max-height: none; margin: 1rem auto; }
@@ -659,7 +661,6 @@ function makeCard(stop, date) {
   card.innerHTML = `
     <h4>${escapeHtml(stop.customer || 'Untitled')}</h4>
     ${stop.driver ? `<div class="meta">Driver: ${escapeHtml(stop.driver)}</div>` : ''}
-    ${stop.notes ? `<div class="notes">${escapeHtml(stop.notes)}</div>` : ''}
     <div class="carts">
       <div class="cart-group">
         <span>${pickedLabel}</span>
@@ -677,6 +678,7 @@ function makeCard(stop, date) {
     <div class="card-actions">
       <button class="edit">Edit</button>
       <button class="del">Delete</button>
+      <input class="note-input" value="${escapeHtml(stop.notes || '')}" placeholder="Notes">
     </div>`;
   card.querySelector('.edit').onclick = () => openEdit(stop, date);
   card.querySelector('.del').onclick = () => {
@@ -686,6 +688,17 @@ function makeCard(stop, date) {
       render();
     }
   };
+  const noteInput = card.querySelector('.note-input');
+  if (noteInput) {
+    noteInput.onchange = () => {
+      const dayStops = getStops(date);
+      const s = dayStops.find(x => x.id === stop.id);
+      if (s) {
+        s.notes = noteInput.value.trim();
+        setStops(date, dayStops);
+      }
+    };
+  }
 
   function updateCarts(deltaPicked, deltaDelivered) {
     const dayStops = getStops(date);
