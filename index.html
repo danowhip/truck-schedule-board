@@ -654,8 +654,8 @@ function makeCard(stop, date) {
   const picked = Number(stop.cartsPickedUp) || 0;
   const delivered = Number(stop.cartsDelivered) || 0;
   const isBags = getAccountType(stop.customer) === 'bags';
-  const pickedLabel = isBags ? 'Bags picked up' : 'Picked up';
-  const deliveredLabel = isBags ? 'Bags dropped off' : 'Dropped off';
+  const pickedLabel = isBags ? 'Bags picked up' : 'Carts picked up';
+  const deliveredLabel = isBags ? 'Bags dropped off' : 'Carts dropped off';
   card.innerHTML = `
     <h4>${escapeHtml(stop.customer || 'Untitled')}</h4>
     ${stop.driver ? `<div class="meta">Driver: ${escapeHtml(stop.driver)}</div>` : ''}
