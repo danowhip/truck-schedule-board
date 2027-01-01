@@ -125,7 +125,7 @@
   <div class="snap-card"><div class="label">Trucks on road</div><div class="value" id="snapTrucks">0</div></div>
   <div class="snap-card"><div class="label">Total stops</div><div class="value" id="snapStops">0</div></div>
   <div class="snap-card"><div class="label">Carts picked up</div><div class="value" id="snapPicked">0</div></div>
-  <div class="snap-card"><div class="label">Carts dropped off</div><div class="value" id="snapDelivered">0</div></div>
+  <div class="snap-card"><div class="label">Carts delivered</div><div class="value" id="snapDelivered">0</div></div>
   <div class="snap-card"><div class="label">Bags picked up</div><div class="value" id="snapBags">0</div></div>
   <div class="snap-card"><div class="label">Miles traveled</div><div class="value" id="snapMiles">0</div></div>
 </div>
@@ -258,7 +258,7 @@
 <div class="modal" id="cartTotalsModal">
   <div class="modal-content">
     <h2>Cart Totals</h2>
-    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Running totals of carts picked up and dropped off per account. Updates as you record counts on the schedule.</p>
+    <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">Running totals of carts picked up and delivered per account. Updates as you record counts on the schedule.</p>
     <div class="period-tabs">
       <button id="periodAll" class="active">All Time</button>
       <button id="periodWeek">This Week</button>
@@ -530,7 +530,7 @@ function render() {
       section.className = 'day-section';
       const count = getStops(d).length;
       const { picked, delivered } = computeDayTotals(d);
-      section.innerHTML = `<h3>${d === today ? 'Today' : d} <span style="color:var(--muted);font-weight:normal">${count} stops · ${picked} picked / ${delivered} dropped</span></h3><div class="day-columns"></div>`;
+      section.innerHTML = `<h3>${d === today ? 'Today' : d} <span style="color:var(--muted);font-weight:normal">${count} stops · ${picked} picked / ${delivered} delivered</span></h3><div class="day-columns"></div>`;
       board.appendChild(section);
       renderDay(d, section.querySelector('.day-columns'), true);
     });
@@ -664,7 +664,7 @@ function makeCard(stop, date) {
   const delivered = Number(stop.cartsDelivered) || 0;
   const isBags = stopType(stop) === 'bags';
   const pickedLabel = isBags ? 'Bags picked up' : 'Carts picked up';
-  const deliveredLabel = isBags ? 'Bags dropped off' : 'Carts dropped off';
+  const deliveredLabel = isBags ? 'Bags delivered' : 'Carts delivered';
   card.innerHTML = `
     <h4>${escapeHtml(stop.customer || 'Untitled')}</h4>
     ${stop.driver ? `<div class="meta">Driver: ${escapeHtml(stop.driver)}</div>` : ''}
@@ -1095,7 +1095,7 @@ function renderAccounts() {
   content.innerHTML = `
     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:0.5rem;">${rangeLabel || 'All recorded days'}</div>
     <table class="accounts-table">
-      <thead><tr><th>Account</th><th>Carts up</th><th>Carts off</th><th>Bags up</th></tr></thead>
+      <thead><tr><th>Account</th><th>Carts up</th><th>Delivered</th><th>Bags up</th></tr></thead>
       <tbody>
         ${accounts.map(a => `<tr>
           <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${a.color};margin-right:6px;"></span>${escapeHtml(a.name)}</td>
