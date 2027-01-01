@@ -79,7 +79,7 @@
   .card-actions .note-input::placeholder { color: #9ca3af; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: flex-start; justify-content: center; z-index: 1000; padding: 1rem; overflow-y: auto; }
   .modal.open { display: flex; }
-  .modal-content { background: #1e2128; padding: 1.25rem; border-radius: 10px; width: 90%; max-width: 640px; border: 1px solid var(--border); max-height: none; margin: 1rem auto; }
+  .modal-content { background: #1e2128; padding: 1.25rem; border-radius: 10px; width: 95%; max-width: 820px; border: 1px solid var(--border); max-height: none; margin: 1rem auto; }
   .modal-content label { display: block; margin: 0.6rem 0 0.2rem; font-size: 0.85rem; color: var(--muted); }
   .modal-content input, .modal-content textarea, .modal-content select { width: 100%; }
   .modal-content input[type="checkbox"], .modal-content input[type="color"] { width: auto; }
@@ -89,7 +89,7 @@
   .empty { color: var(--muted); font-size: 0.85rem; padding: 0.5rem; text-align: center; }
   .preset-item { border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem; margin: 0.5rem 0; background: #1a1d24; }
   .preset-stops { font-size: 0.8rem; color: var(--muted); margin: 0.3rem 0; }
-  .default-item { display:flex; gap:0.5rem; align-items:center; margin:0.35rem 0; }
+  .default-item { display:flex; gap:0.4rem; align-items:center; margin:0.35rem 0; flex-wrap:nowrap; }
   .default-item input[type="text"] { flex:1; min-width:0; }
   .default-item button { flex-shrink:0; padding:0.35rem 0.6rem; }
   .accounts-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; font-weight: 600; }
@@ -1012,11 +1012,11 @@ function renderDefaultsList() {
     return;
   }
   list.innerHTML = defaultStops.map((d, i) => `
-    <div class="default-item" style="flex-wrap:wrap;">
-      <input type="color" value="${d.color || '#3b82f6'}" data-i="${i}" class="color-in" style="width:40px;padding:2px;">
-      <input type="text" value="${escapeHtml(d.customer)}" data-i="${i}" class="name-in" placeholder="Account name" style="flex:1;min-width:120px;">
-      <input type="text" value="${escapeHtml(d.address || '')}" data-i="${i}" class="addr-in" placeholder="Address" style="flex:2;min-width:180px;">
-      <select data-i="${i}" class="type-in" style="min-width:90px;">
+    <div class="default-item">
+      <input type="color" value="${d.color || '#3b82f6'}" data-i="${i}" class="color-in" style="width:36px;padding:2px;flex-shrink:0;">
+      <input type="text" value="${escapeHtml(d.customer)}" data-i="${i}" class="name-in" placeholder="Name" style="flex:1;min-width:70px;">
+      <input type="text" value="${escapeHtml(d.address || '')}" data-i="${i}" class="addr-in" placeholder="Address" style="flex:1.5;min-width:90px;">
+      <select data-i="${i}" class="type-in" style="width:80px;flex-shrink:0;">
         <option value="carts" ${(d.type || 'carts') === 'carts' ? 'selected' : ''}>Carts</option>
         <option value="bags" ${d.type === 'bags' ? 'selected' : ''}>Bags</option>
       </select>
