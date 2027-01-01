@@ -676,12 +676,12 @@ function makeCard(stop, date) {
         <span class="cart-count picked-count">${picked}</span>
         <button class="inc-picked">+</button>
       </div>
-      <div class="cart-group">
+      ${isBags ? '' : `<div class="cart-group">
         <span>${deliveredLabel}</span>
         <button class="dec-delivered">−</button>
         <span class="cart-count delivered-count">${delivered}</span>
         <button class="inc-delivered">+</button>
-      </div>
+      </div>`}
       <div class="cart-group">
         <button class="type-toggle">${isBags ? 'Carts' : 'Bags'}</button>
       </div>
@@ -736,8 +736,10 @@ function makeCard(stop, date) {
 
   card.querySelector('.inc-picked').onclick = (e) => { e.stopPropagation(); updateCarts(1, 0); };
   card.querySelector('.dec-picked').onclick = (e) => { e.stopPropagation(); updateCarts(-1, 0); };
-  card.querySelector('.inc-delivered').onclick = (e) => { e.stopPropagation(); updateCarts(0, 1); };
-  card.querySelector('.dec-delivered').onclick = (e) => { e.stopPropagation(); updateCarts(0, -1); };
+  const incDel = card.querySelector('.inc-delivered');
+  const decDel = card.querySelector('.dec-delivered');
+  if (incDel) incDel.onclick = (e) => { e.stopPropagation(); updateCarts(0, 1); };
+  if (decDel) decDel.onclick = (e) => { e.stopPropagation(); updateCarts(0, -1); };
 
   return card;
 }
