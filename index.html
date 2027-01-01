@@ -74,7 +74,7 @@
   .cart-count { min-width: 1.6em; text-align: center; font-weight: 600; }
   .card-actions { margin-top: 0.3rem; display: flex; gap: 0.3rem; padding-left: 6px; }
   .card-actions button { padding: 0.15rem 0.4rem; font-size: 0.7rem; }
-  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: flex-start; justify-content: center; z-index: 100; padding: 1rem; overflow-y: auto; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: flex-start; justify-content: center; z-index: 1000; padding: 1rem; overflow-y: auto; }
   .modal.open { display: flex; }
   .modal-content { background: #1e2128; padding: 1.25rem; border-radius: 10px; width: 90%; max-width: 640px; border: 1px solid var(--border); max-height: none; margin: 1rem auto; }
   .modal-content label { display: block; margin: 0.6rem 0 0.2rem; font-size: 0.85rem; color: var(--muted); }
@@ -1144,9 +1144,13 @@ document.getElementById('manageTrucksBtn').onclick = () => { hideMapShowBoard();
 document.getElementById('closeTrucksModal').onclick = () => trucksModal.classList.remove('open');
 document.getElementById('accountsBtn').onclick = () => { 
   hideMapShowBoard(); 
-  renderDefaultsList();
-  setPeriod(accountsPeriod); 
-  accountsModal.classList.add('open'); 
+  accountsModal.classList.add('open');
+  try { renderDefaultsList(); } catch (e) { console.warn(e); }
+};
+document.getElementById('cartTotalsBtn').onclick = () => {
+  hideMapShowBoard();
+  cartTotalsModal.classList.add('open');
+  try { setPeriod(accountsPeriod); } catch (e) { console.warn(e); }
 };
 document.getElementById('managePresetsBtn').onclick = () => { 
   hideMapShowBoard();
@@ -1189,11 +1193,6 @@ document.getElementById('saveNewPresetBtn').onclick = () => {
 };
 document.getElementById('closeAccountsModal').onclick = () => accountsModal.classList.remove('open');
 document.getElementById('closeCartTotalsModal').onclick = () => cartTotalsModal.classList.remove('open');
-document.getElementById('cartTotalsBtn').onclick = () => {
-  hideMapShowBoard();
-  setPeriod(accountsPeriod);
-  cartTotalsModal.classList.add('open');
-};
 
 document.getElementById('periodAll').onclick = () => setPeriod('all');
 document.getElementById('periodWeek').onclick = () => setPeriod('week');
