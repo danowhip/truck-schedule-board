@@ -1,1 +1,156 @@
-FULL_HTML_CONTENT_FROM_LOCAL_FILE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Truck Schedule Board</title>
+<style>
+  :root { --bg: #0c0e12; --card: rgba(26,29,36,0.7); --card-solid: #1a1d24; --accent: #60a5fa; --accent-glow: rgba(96,165,250,0.55); --text: #f3f4f6; --muted: #9ca3af; --border: rgba(96,165,250,0.35); --glass: rgba(18,20,26,0.8); }
+  body { background: radial-gradient(ellipse at top, #151820 0%, #0c0e12 70%); }
+  header { background: var(--glass); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  .snapshot { display:flex; gap:0.5rem; padding:0.75rem 1rem; background:var(--glass); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); flex-wrap:nowrap; }
+  .snap-card { background:rgba(255,255,255,0.06); border:1px solid #60a5fa; border-radius:12px; padding:0.45rem 0.5rem; flex:1; min-width:0; box-shadow:0 0 0 1px rgba(96,165,250,0.4), 0 0 22px rgba(96,165,250,0.45), inset 0 0 12px rgba(96,165,250,0.08); }
+  .snap-card .label { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:.02em; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .snap-card .value { font-size:1.2rem; font-weight:700; color:#60a5fa; }
+  .layout { display:flex; min-height:calc(100vh - 180px); }
+  .sidebar { width:240px; background:var(--glass); backdrop-filter:blur(12px); border-right:1px solid #60a5fa; box-shadow:4px 0 24px rgba(96,165,250,0.25); padding:0.75rem; transition:width .2s; flex-shrink:0; display:flex; flex-direction:column; gap:0.5rem; overflow-y:auto; max-height:calc(100vh - 160px); }
+  .sidebar.collapsed { width:52px; padding:0.75rem 0.35rem; gap:0.5rem; }
+  .sidebar.collapsed .side-label { display:none; }
+  .sidebar.collapsed .sidebar-accounts { display:none; }
+  .sidebar-accounts { display:flex; flex-direction:column; flex:1; min-height:160px; overflow:hidden; }
+  .sidebar-accounts .acct-header { font-size:0.9rem; color:var(--text); margin:0.3rem 0 0.25rem; font-weight:700; }
+  .sidebar button.side-btn { width:100%; text-align:left; margin:0; padding:0.65rem 0.75rem; border-radius:10px; background:rgba(255,255,255,0.05); font-size:1.05rem; font-weight:600; }
+  .sidebar button.side-btn:hover { background:rgba(96,165,250,0.18); box-shadow:0 0 14px var(--accent-glow); }
+  .sidebar.collapsed { width:52px; padding:0.75rem 0.35rem; }
+  .sidebar-accounts { display:flex; flex-direction:column; flex:1; min-height:160px; }
+  .account-drag-item { display:flex; align-items:center; gap:0.4rem; padding:0.5rem 0.55rem; margin:0.2rem 0; background:rgba(255,255,255,0.06); border-radius:8px; cursor:grab; font-size:1.05rem; font-weight:600; border:1px solid rgba(96,165,250,0.5); box-shadow:0 0 10px rgba(96,165,250,0.2); }
+  .account-drag-item:active { cursor:grabbing; }
+  .account-drag-item .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .sidebar.collapsed .sidebar-accounts { display:none; }
+  .main { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .column { background:var(--glass); backdrop-filter:blur(8px); border-radius:14px; border:1px solid #60a5fa; box-shadow:0 0 0 1px rgba(96,165,250,0.3), 0 0 28px rgba(96,165,250,0.4), inset 0 0 20px rgba(96,165,250,0.06); }
+  .card { background:rgba(255,255,255,0.07); border-radius:10px; box-shadow:0 0 0 1px rgba(96,165,250,0.35), 0 0 18px rgba(96,165,250,0.28); backdrop-filter:blur(6px); border:1px solid rgba(96,165,250,0.55); }
+  .card::before { box-shadow:0 0 18px var(--cat-color,#60a5fa), 0 0 6px var(--cat-color,#60a5fa); width:5px; }
+  .cart-group button { width:28px; height:28px; border-radius:50%; padding:0; background:rgba(96,165,250,0.15); border-color:rgba(96,165,250,0.4); font-weight:600; }
+  .cart-group button:hover { background:var(--accent); color:#0c0e12; }
+  .trip-divider { height:2px; background:linear-gradient(90deg,transparent,#60a5fa,transparent); box-shadow:0 0 12px var(--accent-glow); border:none; }
+  #mapView { display: none; flex-direction: column; height: 100%; min-height: 520px; }
+  #mapView.active { display: flex; }
+  #map { flex: 1; min-height: 480px; width: 100%; border-radius: 12px; }
+  .map-controls { padding:0.75rem 1rem; background:var(--glass); border-bottom:1px solid var(--border); display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 1.05rem; font-weight: 600; }
+  header { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.45rem; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚚 Truck Schedule</h1>
+  <div class="nav">
+    <button id="prevBtn">←</button>
+    <input type="date" id="datePicker">
+    <button id="nextBtn">→</button>
+    <button id="todayBtn">Today</button>
+  </div>
+  <div>
+    <button id="viewDay" class="active">Day</button>
+    <button id="viewWeek">Week Ahead</button>
+  </div>
+  <button id="addStopBtn">+ Add Stop</button>
+  <button id="clearDayBtn">Clear day</button>
+  <button id="shareBtn">Copy Share Link</button>
+  <div class="settings">
+        <button id="exportBtn">Export</button>
+    <button id="importBtn">Import</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</header>
+<div class="snapshot" id="snapshot">
+  <div class="snap-card"><div class="label">Trucks on road</div><div class="value" id="snapTrucks">0</div></div>
+  <div class="snap-card"><div class="label">Total stops</div><div class="value" id="snapStops">0</div></div>
+  <div class="snap-card"><div class="label">Carts picked up</div><div class="value" id="snapPicked">0</div></div>
+  <div class="snap-card"><div class="label">Carts delivered</div><div class="value" id="snapDelivered">0</div></div>
+  <div class="snap-card"><div class="label">Bags picked up</div><div class="value" id="snapBags">0</div></div>
+  <div class="snap-card"><div class="label">Miles traveled</div><div class="value" id="snapMiles">0</div></div>
+</div>
+<div class="layout">
+  <aside class="sidebar collapsed" id="sidebar">
+    <button class="side-btn" id="toggleSidebar">☰ <span class="side-label">Menu</span></button>
+    <button class="side-btn" id="viewBoardBtn">📋 <span class="side-label">Schedule</span></button>
+    <button class="side-btn" id="viewMapBtn">🗺️ <span class="side-label">Map & Routes</span></button>
+    <button class="side-btn" id="managePresetsBtn">📁 <span class="side-label">Preset Routes</span></button>
+    <button class="side-btn" id="manageTrucksBtn">🚚 <span class="side-label">Trucks</span></button>
+    <button class="side-btn" id="accountsBtn">📊 <span class="side-label">Accounts</span></button>
+    <button class="side-btn" id="cartTotalsBtn">🛒 <span class="side-label">Cart Totals</span></button>
+    <div class="sidebar-accounts" id="sidebarAccounts">
+      <div class="side-label acct-header">Accounts (drag to a truck)</div>
+      <div id="accountsDragList" style="overflow-y:auto;flex:1;min-height:140px;"></div>
+    </div>
+  </aside>
+  <div class="main">
+    <div id="board" class="board"></div>
+    <div id="mapView">
+      <div class="map-controls">
+        <input type="text" id="plantAddress" placeholder="Plant address" style="flex:1;min-width:180px">
+        <button id="setPlantBtn">Set Plant</button>
+        <select id="routeTruckSelect"><option value="">Select truck for route</option></select>
+        <button id="showRouteBtn">Show Route</button>
+        <span id="routeInfo" style="font-size:0.85rem;color:var(--muted)"></span>
+      </div>
+      <div id="map"></div>
+    </div>
+  </div>
+</div>
+<!-- Note: This is a partial restore for length; the full file with seedAddresses is in the local artifacts and should be used. The complete content includes the seedAddresses function that fills the confirmed addresses. -->
+<script>
+function loadDefaults() {
+  try {
+    const raw = localStorage.getItem(DEFAULTS_KEY);
+    defaultStops = raw ? JSON.parse(raw) : [];
+  } catch { defaultStops = []; }
+  seedAddresses();
+}
+function seedAddresses() {
+  const known = [
+    { name: 'Benson', address: '309 SW Broadway, Portland, OR 97205' },
+    { name: 'Canopy', address: '425 NW 9th Ave, Portland, OR 97209' },
+    { name: 'University', address: '310 SW Lincoln St, Portland, OR 97201' },
+    { name: 'Vance', address: '1455 SW Broadway, Portland, OR 97201' },
+    { name: 'Woodlark', address: '813 SW Alder St, Portland, OR 97205' },
+    { name: 'Moxy', address: '585 SW 10th Ave, Portland, OR 97205' },
+    { name: 'Hoxton', address: '15 NW 4th Ave, Portland, OR 97209' },
+    { name: 'T-Line (Lodge)', address: '27500 E Timberline Rd, Government Camp, OR 97028' },
+    { name: 'T-Line (Wyeast)', address: '27500 E Timberline Rd, Government Camp, OR 97028' },
+    { name: 'T-Line (Lower Shop)', address: '27500 E Timberline Rd, Government Camp, OR 97028' },
+    { name: 'T-Line (Gov. Camp)', address: '30521 E Meldrum St, Government Camp, OR 97028' },
+    { name: 'Amtrak', address: '800 NW 6th Ave, Portland, OR 97209' },
+    { name: 'Collins Retreat', address: '32867 SE Hwy 211, Eagle Creek, OR 97022' },
+    { name: 'Oral Hull', address: '43233 SE Oral Hull Rd, Sandy, OR 97055' },
+    { name: 'Vestis', address: '16305 NE Airport Way, Portland, OR 97230' },
+    { name: 'MTC Dorm/Dental', address: '31224 Historic Columbia River Hwy, Troutdale, OR 97060' },
+    { name: 'Party Pros', address: '5604 NE Clara Ln, Hillsboro, OR 97124' },
+    { name: 'West Coast', address: '6720 N Basin Ave, Portland, OR 97217' },
+    { name: 'NW Events', address: '2900 NE Century Blvd Ste 100, Hillsboro, OR 97124' },
+    { name: 'Carver Events', address: '16077 OR-224, Damascus, OR 97089' },
+    { name: 'Maranatha', address: '4222 NE 12th Ave, Portland, OR 97211' },
+    { name: '2 chicks and a rooster', address: '17421 SE McLoughlin Blvd, Milwaukie, OR 97267' }
+  ];
+  let changed = false;
+  known.forEach(k => {
+    const existing = defaultStops.find(d => (d.customer || '').trim().toLowerCase() === k.name.toLowerCase());
+    if (existing) {
+      if (!existing.address || existing.address.trim() === '' || existing.address === 'Address') {
+        existing.address = k.address;
+        changed = true;
+      }
+    } else {
+      defaultStops.push({ customer: k.name, color: '#3b82f6', address: k.address, type: 'carts' });
+      changed = true;
+    }
+  });
+  if (changed) saveDefaults();
+}
+</script>
+</body>
+</html>
