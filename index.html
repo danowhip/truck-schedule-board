@@ -606,7 +606,10 @@ function renderDay(date, container, compact = false) {
       const section = document.createElement('div');
       section.className = 'trip-section';
       const canReorder = reorderMode.has(date + '|' + colName);
-      section.innerHTML = `<div class="trip-header" style="display:flex;justify-content:space-between;align-items:center;">Trip ${tripNum}${tripNum === 2 ? '<button class="add-trip2-btn" style="padding:0.15rem 0.45rem;font-size:0.7rem;">+ Accounts</button>' : ''}</div><div class="trip-body" data-trip="${tripNum}"></div>`;
+      const header = (tripNum === 2 || hasTrip2)
+        ? `<div class="trip-header" style="display:flex;justify-content:space-between;align-items:center;">Trip ${tripNum}${tripNum === 2 ? '<button class="add-trip2-btn" style="padding:0.15rem 0.45rem;font-size:0.7rem;">+ Accounts</button>' : ''}</div>`
+        : '';
+      section.innerHTML = `${header}<div class="trip-body" data-trip="${tripNum}"></div>`;
       const tripBody = section.querySelector('.trip-body');
       if (!tripStops.length) tripBody.innerHTML = '<div class="empty">No stops</div>';
       tripStops.forEach(stop => tripBody.appendChild(makeCard(stop, date)));
