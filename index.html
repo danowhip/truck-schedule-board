@@ -427,6 +427,7 @@ async function saveStopsForDate(date) {
 }
 
 async function initApp() {
+  // Keep the session alive indefinitely until the user is removed in Supabase
   const { data: { session } } = await sb.auth.getSession();
   if (session) {
     currentUser = session.user;
@@ -437,6 +438,7 @@ async function initApp() {
   } else {
     showLogin();
   }
+
   sb.auth.onAuthStateChange(async (event, session) => {
     if (session) {
       currentUser = session.user;
@@ -444,10 +446,12 @@ async function initApp() {
       await loadAccounts();
       await loadStops();
       render();
-    } else {
+    } else if (event === 'SIGNED_OUT') {
+      // Only show login if explicitly signed out (user deleted/banned or manual sign-out)
       currentUser = null;
       showLogin();
     }
+    // Ignore temporary TOKEN_REFRESHED failures or other events so the session stays alive
   });
 }
 
