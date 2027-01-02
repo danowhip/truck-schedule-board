@@ -278,9 +278,9 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = 'https://eaahjkzwtqbdsdumfszz.sb.co';
+const SUPABASE_URL = 'https://eaahjkzwtqbdsdumfszz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_rulH9gmbCQLJNdifIfa78g_yAa8f4Hl';
-const sb = window.sb.createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const STORAGE_PREFIX = 'truck-schedule-';
 const DEFAULTS_KEY = 'truck-schedule-defaults';
