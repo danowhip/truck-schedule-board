@@ -276,8 +276,12 @@
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = 'https://eaahjkzwtqbdsdumfszz.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_rulH9gmbCQLJNdifIfa78g_yAa8f4Hl';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const STORAGE_PREFIX = 'truck-schedule-';
 const DEFAULTS_KEY = 'truck-schedule-defaults';
 const PRESETS_KEY = 'truck-schedule-presets';
@@ -294,6 +298,7 @@ let sortables = [];
 let newPresetStopsTemp = [];
 let editingPresetIndex = -1;
 let reorderMode = new Set();
+let currentUser = null;
 
 const datePicker = document.getElementById('datePicker');
 const board = document.getElementById('board');
@@ -333,6 +338,119 @@ function endOfMonth(dateStr) {
   return formatDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
 }
 
+// --- Auth ---
+function showLogin() {
+  let overlay = document.getElementById('loginOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'loginOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;background:#0c0e12;display:flex;align-items:center;justify-content:center;z-index:9999;';
+    overlay.innerHTML = `
+      <div style="background:#1a1d24;padding:2rem;border-radius:12px;border:1px solid #60a5fa;max-width:360px;width:90%;text-align:center;">
+        <h2 style="margin:0 0 1rem;">Truck Schedule</h2>
+        <p style="color:#9ca3af;font-size:0.9rem;margin-bottom:1rem;">Enter your email to get a login link</p>
+        <input id="loginEmail" type="email" placeholder="you@email.com" style="width:100%;margin-bottom:0.75rem;padding:0.6rem;">
+        <button id="sendLinkBtn" style="width:100%;padding:0.6rem;">Send login link</button>
+        <p id="loginMsg" style="font-size:0.85rem;color:#60a5fa;margin-top:0.75rem;min-height:1.2em;"></p>
+      </div>`;
+    document.body.appendChild(overlay);
+    document.getElementById('sendLinkBtn').onclick = async () => {
+      const email = document.getElementById('loginEmail').value.trim();
+      if (!email) return;
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+      document.getElementById('loginMsg').textContent = error ? error.message : 'Check your email for the login link.';
+    };
+  }
+  overlay.style.display = 'flex';
+}
+function hideLogin() {
+  const overlay = document.getElementById('loginOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+async function loadAccounts() {
+  const { data, error } = await supabase.from('accounts').select('*').order('name');
+  if (error) { console.error(error); return; }
+  defaultStops = (data || []).map(a => ({ customer: a.name, color: a.color, address: a.address, type: a.type }));
+}
+async function saveAccounts() {
+  // simple full replace for now
+  await supabase.from('accounts').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+  if (defaultStops.length) {
+    const rows = defaultStops.map(d => ({ name: d.customer, color: d.color, address: d.address || '', type: d.type || 'carts' }));
+    await supabase.from('accounts').insert(rows);
+  }
+}
+
+async function loadStops() {
+  const { data, error } = await supabase.from('stops').select('*');
+  if (error) { console.error(error); return; }
+  allData = {};
+  (data || []).forEach(s => {
+    const date = s.date;
+    if (!allData[date]) allData[date] = { stops: [], trucksWithTrip2: [] };
+    allData[date].stops.push({
+      id: s.id,
+      customer: s.customer,
+      color: s.color,
+      driver: s.driver || '',
+      truck: s.truck || '',
+      notes: s.notes || '',
+      cartsPickedUp: s.carts_picked_up || 0,
+      cartsDelivered: s.carts_delivered || 0,
+      trip: s.trip || 1,
+      type: s.type,
+      order: s.order || 0
+    });
+  });
+}
+
+async function saveStopsForDate(date) {
+  const stops = getStops(date);
+  await supabase.from('stops').delete().eq('date', date);
+  if (stops.length) {
+    const rows = stops.map(s => ({
+      date,
+      customer: s.customer,
+      color: s.color,
+      driver: s.driver,
+      truck: s.truck,
+      notes: s.notes,
+      carts_picked_up: s.cartsPickedUp || 0,
+      carts_delivered: s.cartsDelivered || 0,
+      trip: s.trip || 1,
+      type: s.type,
+      order: s.order || 0
+    }));
+    await supabase.from('stops').insert(rows);
+  }
+}
+
+async function initApp() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    hideLogin();
+    await loadAccounts();
+    await loadStops();
+    render();
+  } else {
+    showLogin();
+  }
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    if (session) {
+      currentUser = session.user;
+      hideLogin();
+      await loadAccounts();
+      await loadStops();
+      render();
+    } else {
+      currentUser = null;
+      showLogin();
+    }
+  });
+}
+
 function loadPresets() {
   try {
     const raw = localStorage.getItem(PRESETS_KEY);
@@ -346,7 +464,8 @@ function loadDefaults() {
     defaultStops = raw ? JSON.parse(raw) : [];
   } catch { defaultStops = []; }
 }
-function saveDefaults() { localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaultStops)); }
+function saveDefaults() { saveAccounts(); }
+function saveDate(date) { saveStopsForDate(date); }
 function loadTrucks() {
   try {
     const raw = localStorage.getItem(TRUCKS_KEY);
@@ -1605,14 +1724,12 @@ function setupColumnDrop(body, date, truckName) {
     } catch {}
   });
 }
-loadDefaults();
 loadPresets();
 loadTrucks();
-loadAll();
+initApp();
 if (loadFromHash()) { /* data loaded from link */ }
 datePicker.value = currentDate;
 setViewButtons();
-render();
 renderAccountsDragList();
 </script>
 </body>
