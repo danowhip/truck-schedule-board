@@ -278,9 +278,9 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = 'https://eaahjkzwtqbdsdumfszz.supabase.co';
+const SUPABASE_URL = 'https://eaahjkzwtqbdsdumfszz.sb.co';
 const SUPABASE_KEY = 'sb_publishable_rulH9gmbCQLJNdifIfa78g_yAa8f4Hl';
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = window.sb.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const STORAGE_PREFIX = 'truck-schedule-';
 const DEFAULTS_KEY = 'truck-schedule-defaults';
@@ -357,7 +357,7 @@ function showLogin() {
     document.getElementById('sendLinkBtn').onclick = async () => {
       const email = document.getElementById('loginEmail').value.trim();
       if (!email) return;
-      const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
       document.getElementById('loginMsg').textContent = error ? error.message : 'Check your email for the login link.';
     };
   }
@@ -369,21 +369,21 @@ function hideLogin() {
 }
 
 async function loadAccounts() {
-  const { data, error } = await supabase.from('accounts').select('*').order('name');
+  const { data, error } = await sb.from('accounts').select('*').order('name');
   if (error) { console.error(error); return; }
   defaultStops = (data || []).map(a => ({ customer: a.name, color: a.color, address: a.address, type: a.type }));
 }
 async function saveAccounts() {
   // simple full replace for now
-  await supabase.from('accounts').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+  await sb.from('accounts').delete().neq('id', '00000000-0000-0000-0000-000000000000');
   if (defaultStops.length) {
     const rows = defaultStops.map(d => ({ name: d.customer, color: d.color, address: d.address || '', type: d.type || 'carts' }));
-    await supabase.from('accounts').insert(rows);
+    await sb.from('accounts').insert(rows);
   }
 }
 
 async function loadStops() {
-  const { data, error } = await supabase.from('stops').select('*');
+  const { data, error } = await sb.from('stops').select('*');
   if (error) { console.error(error); return; }
   allData = {};
   (data || []).forEach(s => {
@@ -407,7 +407,7 @@ async function loadStops() {
 
 async function saveStopsForDate(date) {
   const stops = getStops(date);
-  await supabase.from('stops').delete().eq('date', date);
+  await sb.from('stops').delete().eq('date', date);
   if (stops.length) {
     const rows = stops.map(s => ({
       date,
@@ -422,12 +422,12 @@ async function saveStopsForDate(date) {
       type: s.type,
       order: s.order || 0
     }));
-    await supabase.from('stops').insert(rows);
+    await sb.from('stops').insert(rows);
   }
 }
 
 async function initApp() {
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data: { session } } = await sb.auth.getSession();
   if (session) {
     currentUser = session.user;
     hideLogin();
@@ -437,7 +437,7 @@ async function initApp() {
   } else {
     showLogin();
   }
-  supabase.auth.onAuthStateChange(async (event, session) => {
+  sb.auth.onAuthStateChange(async (event, session) => {
     if (session) {
       currentUser = session.user;
       hideLogin();
